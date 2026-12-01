@@ -58,6 +58,14 @@ python generar.py --usuarios 1000
 python validar.py
 ```
 
+Motor de IA (T09–T11, detalles en [`ml/README.md`](ml/README.md)). Desde la raíz, con los datos generados en `train_datos/datos/`:
+
+```bash
+pip install -r ml/requirements.txt
+python -m ml.train --datos train_datos/datos   # entrena cargas, estado y fatiga en ml/artifacts/
+python -m pytest ml
+```
+
 Contrato de la API (T03, detalles en [`docs/api.md`](docs/api.md)). Servidor simulado para desarrollar la app antes del backend real, y pruebas del contrato:
 
 ```bash
