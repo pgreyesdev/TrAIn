@@ -1,0 +1,45 @@
+"""Settings read from the environment and from ``backend/.env`` (never committed)."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+DEFAULT_DATABASE_URL = "postgresql://train:train@localhost:5432/train"
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str
+    llm_provider: str
+    anthropic_api_key: str
+    openai_api_key: str
+    max_messages_per_day: int
+
+    @property
+    def llm_configured(self) -> bool:
+        key = self.openai_api_key if self.llm_provider == "openai" else self.anthropic_api_key
+        return bool(key)
+
+
+def _clean(value: str | None) -> str:
+    """Values from .env may carry an inline comment (``anthropic   # anthropic | openai``)."""
+    return (value or "").split("#", 1)[0].strip()
+
+
+@lru_cache
+def get_settings() -> Settings:
+    # Variables already set in the environment win over backend/.env.
+    load_dotenv(ENV_FILE, override=False)
+    return Settings(
+        database_url=_clean(os.getenv("DATABASE_URL")) or DEFAULT_DATABASE_URL,
+        llm_provider=_clean(os.getenv("LLM_PROVIDER")).lower() or "anthropic",
+        anthropic_api_key=_clean(os.getenv("ANTHROPIC_API_KEY")),
+        openai_api_key=_clean(os.getenv("OPENAI_API_KEY")),
+        max_messages_per_day=int(_clean(os.getenv("MAX_MESSAGES_PER_DAY")) or 30),
+    )
