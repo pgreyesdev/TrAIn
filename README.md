@@ -86,7 +86,18 @@ bash scripts/crear_bd_demo.sh      # BD de demo: 200 usuarios (BORRA las tablas;
 
 DSN: `postgresql://train:train@localhost:5432/train`. Los datos sintéticos se cargan siempre de una vez, antes de que la app inserte nada.
 
-Cada fase añade aquí sus instrucciones (backend en T13, app en T16).
+Backend (T13, detalles en [`backend/README.md`](backend/README.md)). Con la BD de demo cargada:
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload --port 8000   # API real en http://localhost:8000/docs
+TRAIN_TEST_DSN=postgresql://train:train@localhost:5432/train_test pytest
+```
+
+O con Docker, desde la raíz: `docker compose up -d --build --wait` (BD y API en `localhost:8000`).
+
+Cada fase añade aquí sus instrucciones (app en T16).
 
 ## Gestión del proyecto
 
