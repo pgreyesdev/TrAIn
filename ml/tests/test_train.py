@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
 
 from ml.features import LOAD_FEATURE_COLUMNS
 from ml.train import (
+    CATEGORICAL_FEATURE_COLUMNS,
     LoadRegressor,
     load_load_regressor,
     print_training_report,
@@ -101,6 +102,9 @@ def test_training_report_explains_metrics_and_small_sample(capsys) -> None:
         "mae_model_kg": 0.54,
         "improvement_vs_repeat": 1 - 0.54 / 1.52,
         "meets_load_target": True,
+        "algorithm": "random_forest",
+        "validation_mae_random_forest_kg": 0.60,
+        "validation_mae_hist_gradient_boosting_kg": 0.62,
     }
 
     print_training_report(metrics, "ml/artifacts/load_regressor.joblib")
@@ -111,6 +115,8 @@ def test_training_report_explains_metrics_and_small_sample(capsys) -> None:
     assert "Repetir carga (cambio 0): 1.52 kg" in output
     assert "Fórmula e1RM (n=1,600): 0.90 kg" in output
     assert "Random Forest: 0.54 kg" in output
+    assert "Random Forest 0.60 kg, HistGradientBoosting 0.62 kg" in output
+    assert "Elegido: Random Forest" in output
     assert "Mejora vs. repetir: +0.98 kg de MAE (64.5%)" in output
     assert "Objetivo (MAE <= 1 kg y mejora >= 40 %)" in output
     assert "CUMPLIDO" in output
@@ -123,6 +129,7 @@ def test_recommendation_rounds_and_applies_safety_cap() -> None:
     model = LoadRegressor(
         estimator=ConstantEstimator(10.0),  # type: ignore[arg-type]
         feature_columns=tuple(LOAD_FEATURE_COLUMNS),
+        categorical_columns=CATEGORICAL_FEATURE_COLUMNS,
         metrics={},
         random_state=0,
     )
@@ -158,6 +165,7 @@ def test_weighted_bodyweight_rounding_does_not_exceed_safety_cap() -> None:
     model = LoadRegressor(
         estimator=ConstantEstimator(2.5),  # type: ignore[arg-type]
         feature_columns=tuple(LOAD_FEATURE_COLUMNS),
+        categorical_columns=CATEGORICAL_FEATURE_COLUMNS,
         metrics={},
         random_state=0,
     )

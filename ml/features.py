@@ -455,7 +455,7 @@ def main() -> None:
         description="Build TrAIn model features from generated Parquet data."
     )
     # Accept input/output paths and reproducible user-level sampling for development runs.
-    parser.add_argument("--datos", type=Path, default=Path("datos"))
+    parser.add_argument("--datos", type=Path, default=Path("train_datos") / "datos")
     parser.add_argument(
         "--salida", type=Path, default=Path("ml") / "artifacts" / "features"
     )

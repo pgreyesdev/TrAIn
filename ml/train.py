@@ -1,59 +1,65 @@
-"""Train and use the load-change regressor.
+"""Train the three AI-engine models and use the load-change regressor.
 
-The regressor predicts ``cambio_kg`` (effective-load change) from the
-engineered dataset in :mod:`ml.features`. Training metrics are measured on
-users held out from fitting; the saved estimator is then refit on all rows.
+The load regressor predicts ``cambio_kg`` (effective-load change) from the
+engineered dataset in :mod:`ml.features`. For each model, a Random Forest and
+``HistGradientBoosting`` are compared on validation users, the chosen one is
+measured on held-out test users, and the saved estimator is refit on all rows.
+The daily-status and fatigue models live in :mod:`ml.day_models`.
 """
 
 from __future__ import annotations
 
 import argparse
 import math
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-import joblib
 import numpy as np
 import pandas as pd
-import sklearn
-from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.impute import SimpleImputer
 from sklearn.metrics import mean_absolute_error
-from sklearn.model_selection import GroupShuffleSplit
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
 
-from ml.features import LOAD_FEATURE_COLUMNS, LOAD_TARGET, load_dataset
+from ml.day_models import (
+    print_fatigue_report,
+    print_status_report,
+    save_fatigue_regressor,
+    save_status_classifier,
+    train_fatigue_regressor,
+    train_status_classifier,
+)
+from ml.estimators import (
+    ALGORITHM_LABELS,
+    Algorithm,
+    fit_estimator,
+    model_matrix,
+    select_candidate,
+    split_by_users,
+)
+from ml.features import LOAD_FEATURE_COLUMNS, LOAD_TARGET, day_dataset, load_dataset
+from ml.models import (
+    LoadRecommendation,
+    LoadRegressor,
+    Metrics,
+    load_model,
+    save_model,
+)
+from ml.report import print_candidates, print_footer, print_target
 from train_datos.simulador.formulas import redondear, tope_seguridad
 from train_datos.simulador.salida import leer
 
-MODEL_FORMAT_VERSION = 1
+__all__ = [
+    "LoadRecommendation",
+    "LoadRegressor",
+    "load_load_regressor",
+    "print_training_report",
+    "recommend_load",
+    "save_load_regressor",
+    "train_load_regressor",
+]
+
 CATEGORICAL_FEATURE_COLUMNS = ("sexo", "nivel", "objetivo", "mecanica")
 SUPPORTED_LOAD_TYPES = ("externa", "corporal_lastre")
-
-
-@dataclass
-class LoadRegressor:
-    """Persistable model and the feature schema required to use it."""
-
-    estimator: Pipeline
-    feature_columns: tuple[str, ...]
-    metrics: dict[str, float | int | bool | None]
-    random_state: int
-    format_version: int = MODEL_FORMAT_VERSION
-    sklearn_version: str = sklearn.__version__
-
-
-@dataclass(frozen=True)
-class LoadRecommendation:
-    """A model prediction after rounding and applying the shared safety cap."""
-
-    change_kg: float
-    suggested_load_kg: float
-    suggested_effective_load_kg: float
-    capped: bool
+MODEL_NAMES = ("carga", "estado", "fatiga")
 
 
 def _validate_dataset(dataset: pd.DataFrame) -> pd.DataFrame:
@@ -81,77 +87,6 @@ def _validate_dataset(dataset: pd.DataFrame) -> pd.DataFrame:
     return usable
 
 
-def _model_matrix(
-    dataset: pd.DataFrame, feature_columns: tuple[str, ...]
-) -> pd.DataFrame:
-    missing = sorted(set(feature_columns).difference(dataset.columns))
-    if missing:
-        raise ValueError(f"Entrada del modelo: faltan variables: {', '.join(missing)}")
-
-    features = dataset.loc[:, feature_columns].copy()
-    for column in feature_columns:
-        if column in CATEGORICAL_FEATURE_COLUMNS:
-            features[column] = features[column].astype("object")
-        else:
-            features[column] = pd.to_numeric(features[column], errors="coerce")
-    return features
-
-
-def build_estimator(
-    feature_columns: tuple[str, ...] = tuple(LOAD_FEATURE_COLUMNS),
-    *,
-    random_state: int = 0,
-) -> Pipeline:
-    """Build the Random Forest candidate with train-fitted missing-value handling."""
-    categorical = [
-        column for column in feature_columns if column in CATEGORICAL_FEATURE_COLUMNS
-    ]
-    numeric = [
-        column
-        for column in feature_columns
-        if column not in CATEGORICAL_FEATURE_COLUMNS
-    ]
-
-    transformers = []
-    if numeric:
-        transformers.append(
-            (
-                "numeric",
-                SimpleImputer(strategy="median", add_indicator=True),
-                numeric,
-            )
-        )
-    if categorical:
-        transformers.append(
-            (
-                "categorical",
-                Pipeline(
-                    [
-                        (
-                            "imputer",
-                            SimpleImputer(
-                                strategy="constant", fill_value="__missing__"
-                            ),
-                        ),
-                        ("onehot", OneHotEncoder(handle_unknown="ignore")),
-                    ]
-                ),
-                categorical,
-            )
-        )
-
-    preprocessing = ColumnTransformer(transformers, remainder="drop")
-    regressor = RandomForestRegressor(
-        n_estimators=160,
-        max_depth=18,
-        min_samples_leaf=5,
-        max_features=0.8,
-        n_jobs=-1,
-        random_state=random_state,
-    )
-    return Pipeline([("preprocessing", preprocessing), ("regressor", regressor)])
-
-
 def _round_predictions(predictions: np.ndarray, increments: np.ndarray) -> np.ndarray:
     return np.asarray(
         [
@@ -162,26 +97,23 @@ def _round_predictions(predictions: np.ndarray, increments: np.ndarray) -> np.nd
     )
 
 
-def _evaluate(
-    model: Pipeline,
-    train: pd.DataFrame,
-    test: pd.DataFrame,
-    feature_columns: tuple[str, ...],
-) -> dict[str, float | int | bool | None]:
-    if set(train["usuario_id"]).intersection(test["usuario_id"]):
-        raise RuntimeError(
-            "La partición de evaluación comparte usuarios entre train y test."
-        )
-    model.fit(
-        _model_matrix(train, feature_columns),
-        train[LOAD_TARGET].astype("float64"),
+def _rounded_mae(model: Pipeline, dataset: pd.DataFrame) -> float:
+    predictions = model.predict(
+        model_matrix(dataset, LOAD_FEATURE_COLUMNS, CATEGORICAL_FEATURE_COLUMNS)
     )
-    predictions = model.predict(_model_matrix(test, feature_columns))
-    increments = test["incremento_kg"].to_numpy(dtype="float64")
-    rounded = _round_predictions(predictions, increments)
+    rounded = _round_predictions(
+        predictions, dataset["incremento_kg"].to_numpy(dtype="float64")
+    )
+    return float(
+        mean_absolute_error(dataset[LOAD_TARGET].to_numpy(dtype="float64"), rounded)
+    )
+
+
+def _evaluate(model: Pipeline, train: pd.DataFrame, test: pd.DataFrame) -> Metrics:
     target = test[LOAD_TARGET].to_numpy(dtype="float64")
+    increments = test["incremento_kg"].to_numpy(dtype="float64")
     repeat_mae = float(mean_absolute_error(target, np.zeros(len(target))))
-    model_mae = float(mean_absolute_error(target, rounded))
+    model_mae = _rounded_mae(model, test)
     improvement = None if repeat_mae == 0 else 1.0 - model_mae / repeat_mae
 
     formula_mae: float | None = None
@@ -221,56 +153,60 @@ def train_load_regressor(
     *,
     test_size: float = 0.2,
     random_state: int = 0,
+    candidates: tuple[Algorithm, ...] | None = None,
 ) -> LoadRegressor:
-    """Evaluate on unseen users, then fit a final estimator on all usable rows."""
-    if not 0 < test_size < 1:
-        raise ValueError("test_size debe estar entre 0 y 1.")
+    """Pick a candidate on validation users, evaluate it on unseen users, refit."""
     usable = _validate_dataset(dataset)
-    feature_columns = tuple(LOAD_FEATURE_COLUMNS)
-    split = GroupShuffleSplit(
-        n_splits=1, test_size=test_size, random_state=random_state
-    )
-    train_indices, test_indices = next(split.split(usable, groups=usable["usuario_id"]))
-    train = usable.iloc[train_indices]
-    test = usable.iloc[test_indices]
-
-    metrics = _evaluate(
-        build_estimator(feature_columns, random_state=random_state),
+    train, test = split_by_users(usable, test_size=test_size, random_state=random_state)
+    options = {"candidates": candidates} if candidates else {}
+    algorithm, validation_mae = select_candidate(
         train,
-        test,
-        feature_columns,
+        task="regression",
+        target=LOAD_TARGET,
+        feature_columns=LOAD_FEATURE_COLUMNS,
+        categorical_columns=CATEGORICAL_FEATURE_COLUMNS,
+        score=_rounded_mae,
+        higher_is_better=False,
+        random_state=random_state,
+        **options,
     )
 
-    final_estimator = build_estimator(feature_columns, random_state=random_state)
-    final_estimator.fit(
-        _model_matrix(usable, feature_columns),
-        usable[LOAD_TARGET].astype("float64"),
-    )
+    def fit(rows: pd.DataFrame) -> Pipeline:
+        return fit_estimator(
+            algorithm,
+            "regression",
+            rows,
+            target=LOAD_TARGET,
+            feature_columns=LOAD_FEATURE_COLUMNS,
+            categorical_columns=CATEGORICAL_FEATURE_COLUMNS,
+            random_state=random_state,
+        )
+
+    metrics = _evaluate(fit(train), train, test)
     return LoadRegressor(
-        estimator=final_estimator,
-        feature_columns=feature_columns,
+        estimator=fit(usable),
+        feature_columns=tuple(LOAD_FEATURE_COLUMNS),
+        categorical_columns=CATEGORICAL_FEATURE_COLUMNS,
         metrics={
             **metrics,
+            "algorithm": algorithm,
+            **{
+                f"validation_mae_{name}_kg": mae for name, mae in validation_mae.items()
+            },
             "training_rows": len(usable),
             "training_users": int(usable["usuario_id"].nunique()),
         },
         random_state=random_state,
+        algorithm=algorithm,
     )
 
 
 def save_load_regressor(model: LoadRegressor, path: str | Path) -> None:
-    output = Path(path)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, output)
+    save_model(model, path)
 
 
 def load_load_regressor(path: str | Path) -> LoadRegressor:
-    model = joblib.load(path)
-    if not isinstance(model, LoadRegressor):
-        raise TypeError(f"Artefacto incompatible: {path}")
-    if model.format_version != MODEL_FORMAT_VERSION:
-        raise ValueError(f"Versión de artefacto no compatible: {model.format_version}")
-    return model
+    return load_model(path, LoadRegressor)
 
 
 def recommend_load(
@@ -302,7 +238,9 @@ def recommend_load(
     if len(row) != 1:
         raise ValueError("recommend_load requiere exactamente una fila de variables.")
     raw_change = float(
-        model.estimator.predict(_model_matrix(row, model.feature_columns))[0]
+        model.estimator.predict(
+            model_matrix(row, model.feature_columns, model.categorical_columns)
+        )[0]
     )
     rounded_change = redondear(raw_change, increment_kg)
     proposed_effective = previous_effective_load_kg + rounded_change
@@ -362,10 +300,7 @@ def recommend_load(
     )
 
 
-def print_training_report(
-    metrics: dict[str, float | int | bool | None],
-    artifact_path: str | Path,
-) -> None:
+def print_training_report(metrics: Metrics, artifact_path: str | Path) -> None:
     """Print a concise summary of held-out metrics and the saved artifact."""
     training_rows = int(metrics["training_rows"])
     training_users = int(metrics["training_users"])
@@ -375,9 +310,11 @@ def print_training_report(
     model_mae = float(metrics["mae_model_kg"])
     formula_mae = metrics["mae_formula_kg"]
     improvement = metrics["improvement_vs_repeat"]
+    label = ALGORITHM_LABELS.get(str(metrics.get("algorithm")), "Modelo")
 
-    print("\n=== Regresión de cambio de carga (Random Forest) ===")
+    print(f"\n=== Regresión de cambio de carga ({label}) ===")
     print(f"Datos: {training_rows:,} ejemplos · {training_users:,} usuarios.")
+    print_candidates(metrics, "validation_mae_", "_kg", "MAE", "kg")
     print(
         f"Evaluación en usuarios no vistos: {test_rows:,} ejemplos · "
         f"{test_users:,} usuarios."
@@ -391,33 +328,43 @@ def print_training_report(
             f"  Fórmula e1RM (n={int(metrics['formula_rows']):,}): "
             f"{float(formula_mae):.2f} kg."
         )
-    print(
-        f"  Random Forest: {model_mae:.2f} kg (predicciones redondeadas al incremento)."
-    )
+    print(f"  {label}: {model_mae:.2f} kg (predicciones redondeadas al incremento).")
 
     reduction_kg = repeat_mae - model_mae
     improvement_text = (
         "no calculable" if improvement is None else f"{float(improvement):.1%}"
     )
     print(f"Mejora vs. repetir: {reduction_kg:+.2f} kg de MAE ({improvement_text}).")
-    status = "CUMPLIDO" if metrics["meets_load_target"] else "NO CUMPLIDO"
-    print(f"Objetivo (MAE <= 1 kg y mejora >= 40 %): {status}.")
-    if test_users < 20:
-        print(f"Nota: solo {test_users} usuarios evaluados; resultado preliminar.")
-    print("Nota: datos sintéticos; no demuestran eficacia en usuarios reales.")
-    print("Modelo final reentrenado con todos los datos disponibles.")
-    print(f"Artefacto: {artifact_path}")
+    print_target(
+        "Objetivo (MAE <= 1 kg y mejora >= 40 %)", bool(metrics["meets_load_target"])
+    )
+    print_footer(test_users, artifact_path)
+
+
+def _sample_users(data_dir: Path, max_users: int | None, seed: int) -> list[int] | None:
+    if max_users is None:
+        return None
+    users = leer(data_dir, "usuario")["id"]
+    return users.sample(min(len(users), max_users), random_state=seed).tolist()
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Train and evaluate the TrAIn load-change regressor."
+        description="Train and evaluate the TrAIn AI-engine models."
     )
-    parser.add_argument("--datos", type=Path, default=Path("datos"))
+    parser.add_argument("--datos", type=Path, default=Path("train_datos") / "datos")
     parser.add_argument(
         "--salida",
         type=Path,
-        default=Path("ml") / "artifacts" / "load_regressor.joblib",
+        default=Path("ml") / "artifacts",
+        help="carpeta donde se guardan los artefactos",
+    )
+    parser.add_argument(
+        "--modelos",
+        nargs="+",
+        choices=MODEL_NAMES,
+        default=list(MODEL_NAMES),
+        help="modelos que se entrenan (por defecto, los tres)",
     )
     parser.add_argument("--max-usuarios", type=int, default=None)
     parser.add_argument("--semilla", type=int, default=0)
@@ -426,22 +373,29 @@ def main() -> None:
     if args.max_usuarios is not None and args.max_usuarios < 2:
         parser.error("--max-usuarios debe ser al menos 2.")
 
-    user_ids = None
-    if args.max_usuarios is not None:
-        users = leer(args.datos, "usuario")["id"]
-        user_ids = users.sample(
-            min(len(users), args.max_usuarios),
-            random_state=args.semilla,
-        ).tolist()
+    user_ids = _sample_users(args.datos, args.max_usuarios, args.semilla)
+    options = {"test_size": args.test_size, "random_state": args.semilla}
 
-    dataset = load_dataset(args.datos, user_ids)
-    model = train_load_regressor(
-        dataset,
-        test_size=args.test_size,
-        random_state=args.semilla,
-    )
-    save_load_regressor(model, args.salida)
-    print_training_report(model.metrics, args.salida)
+    if "carga" in args.modelos:
+        load_model_ = train_load_regressor(
+            load_dataset(args.datos, user_ids), **options
+        )
+        path = args.salida / "load_regressor.joblib"
+        save_load_regressor(load_model_, path)
+        print_training_report(load_model_.metrics, path)
+
+    if {"estado", "fatiga"}.intersection(args.modelos):
+        days = day_dataset(args.datos, user_ids)
+        if "estado" in args.modelos:
+            status = train_status_classifier(days, **options)
+            path = args.salida / "status_classifier.joblib"
+            save_status_classifier(status, path)
+            print_status_report(status.metrics, path)
+        if "fatiga" in args.modelos:
+            fatigue = train_fatigue_regressor(days, **options)
+            path = args.salida / "fatigue_regressor.joblib"
+            save_fatigue_regressor(fatigue, path)
+            print_fatigue_report(fatigue.metrics, path)
 
 
 if __name__ == "__main__":
