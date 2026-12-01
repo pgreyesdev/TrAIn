@@ -58,11 +58,12 @@ python generar.py --usuarios 1000
 python validar.py
 ```
 
-Motor de IA (T09–T11, detalles en [`ml/README.md`](ml/README.md)). Desde la raíz, con los datos generados en `train_datos/datos/`:
+Motor de IA (T09–T12, detalles en [`ml/README.md`](ml/README.md)). Desde la raíz, con los datos generados en `train_datos/datos/`:
 
 ```bash
 pip install -r ml/requirements.txt
 python -m ml.train --datos train_datos/datos   # entrena cargas, estado y fatiga en ml/artifacts/
+python -m ml.evaluate --datos train_datos/datos  # métricas frente a líneas base en usuarios no vistos (T12)
 python -m pytest ml
 ```
 
