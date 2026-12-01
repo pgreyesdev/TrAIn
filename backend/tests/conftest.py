@@ -95,5 +95,6 @@ def db_client(pool: ConnectionPool, conn: psycopg.Connection) -> Iterator[TestCl
     """Client of the real backend (app.main) on an empty test database (catalog only)."""
     app = create_app()
     app.state.pool = pool
+    app.state.engine = None  # no AI engine unless a test installs one (tests/test_recommendations.py)
     with TestClient(app) as client:
         yield client

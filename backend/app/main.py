@@ -1,4 +1,4 @@
-"""TrAIn backend (T13): FastAPI over PostgreSQL with the T03 contract.
+"""TrAIn backend (T13-T14): FastAPI over PostgreSQL with the T03 contract and the AI engine.
 
 Run from ``backend/`` (with the DB of ``docker-compose.yml`` up)::
 
@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 from app import schemas as s
 from app.config import get_settings
 from app.db import create_pool
+from app.ml import predictor
 from app.mock import TAGS
 from app.routers import catalog, chat, progress, recommendations, sessions, system, users
 
@@ -27,6 +28,8 @@ log = logging.getLogger("app")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    if not hasattr(app.state, "engine"):  # tests may install their own engine (or None)
+        app.state.engine = _load_engine()
     pool = getattr(app.state, "pool", None)
     owns_pool = pool is None
     if owns_pool:  # tests may install their own pool
@@ -41,12 +44,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             del app.state.pool
 
 
+def _load_engine() -> predictor.Engine | None:
+    """The API starts without models too: /health says ``models_loaded: false`` and
+    ``/recommendations`` answers 503 with a hint."""
+    try:
+        engine = predictor.load_engine(get_settings().models_dir)
+    except predictor.EngineNotLoaded as exc:
+        log.warning("%s", exc)
+        return None
+    log.info("AI engine loaded: %s", engine.version)
+    return engine
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title="TrAIn API",
         version=s.API_VERSION,
-        summary="Backend de TrAIn: registro, historial y derivados (T13).",
-        description="Contrato en docs/api.md. Recomendaciones (T14) y chat todavía sin conectar.",
+        summary="Backend de TrAIn: registro, historial, derivados (T13) y Motor de IA (T14).",
+        description="Contrato en docs/api.md. El chat todavía no está conectado.",
         openapi_tags=TAGS,
         lifespan=lifespan,
     )
