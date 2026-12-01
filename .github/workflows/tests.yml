@@ -1,0 +1,79 @@
+# Pruebas (T15): ruff y pytest de train_datos, ml y backend con PostgreSQL 16.
+# Las pruebas con BD usan una BD desechable train_test (TRAIN_TEST_DSN), como en local.
+# La app Android (android/) no se prueba aquí.
+
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["android/**", "**.md"]
+  pull_request:
+    paths-ignore: ["android/**", "**.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: ruff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "ruff>=0.6"
+      - name: backend
+        working-directory: backend
+        run: ruff check . && ruff format --check .
+      - name: ml
+        run: ruff check ml && ruff format --check ml
+
+  tests:
+    name: pytest (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: train
+          POSTGRES_PASSWORD: train
+          POSTGRES_DB: train_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U train -d train_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TRAIN_TEST_DSN: postgresql://train:train@localhost:5432/train_test
+      PYTHONHASHSEED: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            train_datos/requirements.txt
+            ml/requirements.txt
+            backend/requirements*.txt
+      - name: Dependencias
+        run: pip install -r backend/requirements-dev.txt -r ml/requirements.txt
+      - name: train_datos
+        working-directory: train_datos
+        run: pytest -q tests
+      - name: ml
+        run: pytest -q ml/tests
+      - name: backend
+        working-directory: backend
+        run: pytest -q

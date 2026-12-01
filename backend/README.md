@@ -72,3 +72,19 @@ Pruebas con PostgreSQL: usan una BD desechable cuyo nombre termina en `_test` (l
 ```bash
 TRAIN_TEST_DSN=postgresql://train:train@localhost:5432/train_test pytest
 ```
+
+## Pruebas (T15)
+
+Sin `TRAIN_TEST_DSN` solo se ejecutan las que no necesitan BD (contrato, ajustes, arranque, explicaciones); el resto se salta. La CI (`.github/workflows/tests.yml`) las ejecuta todas con PostgreSQL 16, en Python 3.11 y 3.12, junto con las de `train_datos/` y `ml/` y `ruff`.
+
+| Archivo | Qué comprueba |
+| --- | --- |
+| `test_contract.py` | Contrato (T03) y servidor simulado; `docs/openapi.json` al día |
+| `test_api.py` | Backend real: mismas rutas que el simulado, usuarios, sesiones, historial, capa 3 |
+| `test_edge_cases.py` | Errores de `docs/api.md` §2: 422 con el formato de FastAPI (campos desconocidos, rangos, RPE), 404 (sin programa activo, ejercicio inexistente), 409 sin día ni hora, 500 con `"Error interno"` y sin guardar nada; todos los tipos de carga; filtros del historial; chat |
+| `test_app_setup.py` | `.env` y variables de entorno, `llm_configured` según el proveedor, arranque sin BD ni modelos, artefactos corruptos |
+| `test_derived.py` | La capa 3 de la API es la misma que calcula `generar.py` |
+| `test_recommendations.py` | Motor de IA: mismas variables que en el entrenamiento, tope de seguridad, < 1 s, guardado en `recomendacion`, carga de modelos al arrancar, artefactos cambiados, sin fuga de información, dominadas sin peso corporal |
+| `test_explain.py` | Plantillas de la explicación |
+
+Cobertura de `app/`: 98 % (`pip install pytest-cov && pytest --cov=app`). En `ml/tests/test_artifacts.py` están las del Motor de IA sin entrenar nada: artefactos incompatibles o de otra versión, validación de `recommend_load`, redondeo y tope de seguridad, recorte de la fatiga a 0-100 y el informe de evaluación.

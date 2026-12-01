@@ -11,6 +11,8 @@ loaded through the API, as the app would, and:
 
 from __future__ import annotations
 
+import re
+import shutil
 import subprocess
 import sys
 import time
@@ -23,6 +25,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import REPO_ROOT
+from app.config import get_settings
+from app.main import create_app
 from app.ml import predictor
 from ml.day_models import (
     save_fatigue_regressor,
@@ -33,7 +37,7 @@ from ml.day_models import (
 from ml.features import LOAD_FEATURE_COLUMNS, day_dataset, load_dataset
 from ml.train import save_load_regressor, train_load_regressor
 from tests.conftest import insert_df
-from tests.test_api import create_user, first_day
+from tests.test_api import create_user, first_day, session_body
 from tests.test_derived import session_bodies
 from train_datos.simulador.motor import COLUMNAS
 from train_datos.simulador.salida import leer
@@ -56,7 +60,7 @@ def data_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @pytest.fixture(scope="session")
-def engine(data_dir: Path, tmp_path_factory: pytest.TempPathFactory) -> predictor.Engine:
+def artifacts(data_dir: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
     artifacts = tmp_path_factory.mktemp("artifacts")
     save_load_regressor(
         train_load_regressor(load_dataset(data_dir), candidates=FAST), artifacts / "load_regressor.joblib"
@@ -68,6 +72,11 @@ def engine(data_dir: Path, tmp_path_factory: pytest.TempPathFactory) -> predicto
     save_fatigue_regressor(
         train_fatigue_regressor(days, candidates=FAST), artifacts / "fatigue_regressor.joblib"
     )
+    return artifacts
+
+
+@pytest.fixture(scope="session")
+def engine(artifacts: Path) -> predictor.Engine:
     return predictor.load_engine(artifacts)
 
 
@@ -270,8 +279,6 @@ def test_new_user_without_history(db_client: TestClient, engine: predictor.Engin
 
     # The first session shows up in the next day's recommendation.
     program, day = first_day(db_client, user["id"])
-    from tests.test_api import session_body
-
     assert db_client.post("/sessions", json=session_body(user, program, day, "2026-11-30")).status_code == 201
     r = db_client.get(f"/users/{user['id']}/recommendations", params={"date": "2026-12-02", "program_day": 1})
     loads = [x for x in r.json()["loads"] if x["load_type"] == "externa"]
@@ -298,3 +305,91 @@ def test_recommendation_errors(db_client: TestClient, engine: predictor.Engine) 
 def test_engine_without_artifacts(tmp_path: Path) -> None:
     with pytest.raises(predictor.EngineNotLoaded, match="Faltan artefactos"):
         predictor.load_engine(tmp_path)
+
+
+# --- T15: start-up with artifacts, broken artifacts and edge cases -----------------
+
+
+def test_engine_loads_at_startup_from_models_dir(
+    artifacts: Path, pool, conn: psycopg.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MODELS_DIR", str(artifacts))
+    get_settings.cache_clear()
+    try:
+        app = create_app()
+        app.state.pool = pool
+        with TestClient(app) as client:
+            health = client.get("/health").json()
+            user = create_user(client)
+            response = client.get(f"/users/{user['id']}/recommendations")
+    finally:
+        get_settings.cache_clear()
+    assert health["models_loaded"] is True and health["database"] is True
+    # Version: date of the artifacts and algorithm of each model (load+status+fatigue).
+    assert re.fullmatch(r"\d{4}\.\d{2}\.\d{2}-rf\+rf\+rf", health["model_version"])
+    assert response.status_code == 200 and response.json()["model_version"] == health["model_version"]
+
+
+def test_swapped_or_partial_artifacts_are_not_loaded(artifacts: Path, tmp_path: Path) -> None:
+    for name in predictor.ARTIFACTS.values():
+        shutil.copy(artifacts / name, tmp_path / name)
+    shutil.copy(artifacts / predictor.ARTIFACTS["status"], tmp_path / predictor.ARTIFACTS["load"])
+    with pytest.raises(predictor.EngineNotLoaded, match="No se pudieron cargar"):
+        predictor.load_engine(tmp_path)
+    (tmp_path / predictor.ARTIFACTS["fatigue"]).unlink()
+    with pytest.raises(predictor.EngineNotLoaded, match="fatigue_regressor.joblib"):
+        predictor.load_engine(tmp_path)
+
+
+def test_past_date_sees_only_earlier_days(loaded: TestClient, conn: psycopg.Connection, user_id: int) -> None:
+    """No information leak: on the day of the first session there is no load history yet."""
+    first = conn.execute("SELECT min(fecha) AS d FROM sesion WHERE usuario_id = %s", (user_id,)).fetchone()[
+        "d"
+    ]
+    r = loaded.get(f"/users/{user_id}/recommendations", params={"date": first.isoformat(), "program_day": 1})
+    assert r.status_code == 200, r.text
+    assert all(x["last_date"] is None and x["suggested_load_kg"] is None for x in r.json()["loads"])
+
+    second = conn.execute(
+        "SELECT min(fecha) AS d FROM sesion WHERE usuario_id = %s AND fecha > %s", (user_id, first)
+    ).fetchone()["d"]
+    r = loaded.get(f"/users/{user_id}/recommendations", params={"date": second.isoformat()}).json()
+    assert all(x["last_date"] in (None, first.isoformat()) for x in r["loads"])
+
+
+def test_weighted_pullups_need_body_weight(
+    db_client: TestClient, conn: psycopg.Connection, engine: predictor.Engine
+) -> None:
+    """The model works on effective load; the suggestion is the added weight with the last measured
+    body weight. Without a measurement: last load shown, no suggestion (and no error)."""
+    db_client.app.state.engine = engine
+    for days in range(3, 7):
+        user = create_user(db_client, level="avanzado", days_per_week=days)
+        program = db_client.get(f"/users/{user['id']}/program").json()
+        day = next((d for d in program["days"] if any(x["exercise_id"] == 9 for x in d["exercises"])), None)
+        if day is not None:
+            break
+    assert day is not None, "no advanced program with weighted pull-ups"
+    pullups = next(x for x in day["exercises"] if x["exercise_id"] == 9)
+    body = session_body(user, program, day, "2026-11-30")
+    body["sets"].append(
+        {"exercise_id": 9, "exercise_order": pullups["order"], "set_number": 1, "reps": 6, "added_kg": 10.0,
+         "rpe": 8.0}
+    )  # fmt: skip
+    assert db_client.post("/sessions", json=body).status_code == 201
+    url = f"/users/{user['id']}/recommendations"
+    params = {"date": "2026-12-02", "program_day": day["day"]}
+
+    r = next(x for x in db_client.get(url, params=params).json()["loads"] if x["exercise_id"] == 9)
+    assert r["last_date"] == "2026-11-30" and r["last_load_kg"] == 10.0
+    assert r["suggested_load_kg"] is not None and r["suggested_load_kg"] >= 0
+    # Effective load 60 + 10 = 70 kg: at most +2.5 kg (upper body) -> at most 12.5 kg added.
+    assert r["suggested_load_kg"] <= 12.5
+
+    conn.execute("DELETE FROM medida_corporal WHERE usuario_id = %s", (user["id"],))
+    conn.commit()
+    response = db_client.get(url, params=params)
+    assert response.status_code == 200, response.text
+    r = next(x for x in response.json()["loads"] if x["exercise_id"] == 9)
+    assert r["last_date"] == "2026-11-30" and r["last_load_kg"] == 10.0
+    assert r["change_kg"] is None and r["suggested_load_kg"] is None
