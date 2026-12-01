@@ -154,8 +154,13 @@ def train_load_regressor(
     test_size: float = 0.2,
     random_state: int = 0,
     candidates: tuple[Algorithm, ...] | None = None,
+    refit: bool = True,
 ) -> LoadRegressor:
-    """Pick a candidate on validation users, evaluate it on unseen users, refit."""
+    """Pick a candidate on validation users, evaluate it on unseen users, refit.
+
+    With ``refit=False`` the returned estimator is the one fitted on the
+    training users only (used by :mod:`ml.evaluate`).
+    """
     usable = _validate_dataset(dataset)
     train, test = split_by_users(usable, test_size=test_size, random_state=random_state)
     options = {"candidates": candidates} if candidates else {}
@@ -182,9 +187,10 @@ def train_load_regressor(
             random_state=random_state,
         )
 
-    metrics = _evaluate(fit(train), train, test)
+    model = fit(train)
+    metrics = _evaluate(model, train, test)
     return LoadRegressor(
-        estimator=fit(usable),
+        estimator=fit(usable) if refit else model,
         feature_columns=tuple(LOAD_FEATURE_COLUMNS),
         categorical_columns=CATEGORICAL_FEATURE_COLUMNS,
         metrics={
