@@ -97,6 +97,15 @@ TRAIN_TEST_DSN=postgresql://train:train@localhost:5432/train_test pytest
 
 O con Docker, desde la raíz: `docker compose up -d --build --wait` (BD y API en `localhost:8000`).
 
+Pruebas (T15). Todas, como en la integración continua (`.github/workflows/tests.yml`, en cada PR y en cada push a `main`):
+
+```bash
+docker compose up -d --wait db
+pip install -r backend/requirements-dev.txt -r ml/requirements.txt
+export TRAIN_TEST_DSN=postgresql://train:train@localhost:5432/train_test
+(cd train_datos && pytest -q tests) && pytest -q ml/tests && (cd backend && pytest -q)
+```
+
 Cada fase añade aquí sus instrucciones (app en T16).
 
 ## Gestión del proyecto
