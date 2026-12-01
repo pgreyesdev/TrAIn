@@ -55,15 +55,17 @@ def _json(value):
     return value
 
 
-def _session_bodies(dfs: dict[str, pd.DataFrame]) -> list[dict]:
+def session_bodies(dfs: dict[str, pd.DataFrame], user_id: int = USER_ID) -> list[dict]:
+    """``POST /sessions`` bodies of one simulated user, oldest first."""
     sets = dfs["serie"].groupby("sesion_id")
     bodies = []
-    for row in dfs["sesion"].sort_values(["fecha", "id"]).itertuples(index=False):
+    sessions = dfs["sesion"][dfs["sesion"]["usuario_id"] == user_id]
+    for row in sessions.sort_values(["fecha", "id"]).itertuples(index=False):
         r = row._asdict()
         answers = {k: _json(r[c]) for k, c in QUESTIONNAIRE.items()}
         bodies.append(
             {
-                "user_id": USER_ID,
+                "user_id": user_id,
                 "program_id": _json(r["programa_id"]),
                 "program_day": _json(r["dia_programa"]),
                 "date": _json(r["fecha"]),
@@ -86,7 +88,7 @@ def loaded(db_client: TestClient, conn: psycopg.Connection, simulated: dict[str,
     for table in ("usuario", "medida_corporal", "programa", "programa_ejercicio"):
         insert_df(conn, table, simulated[table][COLUMNAS[table]])
     conn.commit()
-    bodies = _session_bodies(simulated)
+    bodies = session_bodies(simulated)
     assert len(bodies) > 20
     for body in bodies:
         response = db_client.post("/sessions", json=body)

@@ -46,6 +46,9 @@ services:
     environment:
       # Dentro de Docker la BD es el servicio db (gana a la DATABASE_URL de backend/.env).
       DATABASE_URL: postgresql://${TRAIN_DB_USER:-train}:${TRAIN_DB_PASSWORD:-train}@db:5432/${TRAIN_DB_NAME:-train}
+    volumes:
+      # Modelos del Motor de IA (T14), entrenados con `python -m ml.train` (no se suben).
+      - ./ml/artifacts:/srv/ml/artifacts:ro
     ports:
       # Solo en 127.0.0.1; el emulador de Android llega con http://10.0.2.2:8000.
       - "127.0.0.1:${TRAIN_API_PORT:-8000}:8000"

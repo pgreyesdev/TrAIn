@@ -6,3 +6,8 @@ python-dotenv>=1.0
 # Simulator (layer 3 with train_datos/simulador/derivados.py)
 numpy>=1.26
 pandas>=2.2
+# AI engine (T14): ml/ and its artifacts. Load the artifacts with the scikit-learn
+# version they were trained with (ml/models.py stores it in sklearn_version).
+scikit-learn>=1.4
+scipy>=1.10
+joblib>=1.3

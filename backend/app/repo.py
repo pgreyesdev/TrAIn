@@ -30,6 +30,11 @@ def list_muscle_groups(conn: psycopg.Connection) -> list[s.MuscleGroup]:
     return [s.MuscleGroup(id=r["id"], name=r["nombre"]) for r in rows]
 
 
+def is_lower_body(group: str, pattern: str) -> bool:
+    """Same rule as ``catalogo.cargar`` (``Ejercicio.inferior``), which ``tope_seguridad`` uses."""
+    return group in catalogo.GRUPOS_TREN_INFERIOR or pattern == "gemelo"
+
+
 def list_exercises(conn: psycopg.Connection) -> list[s.Exercise]:
     rows = fetch_all(
         conn,
@@ -57,8 +62,7 @@ def list_exercises(conn: psycopg.Connection) -> list[s.Exercise]:
             increment_kg=r["incremento_kg"],
             reps_min=r["reps_min"],
             reps_max=r["reps_max"],
-            # Same rule as catalogo.cargar (Ejercicio.inferior), which tope_seguridad uses.
-            lower_body=r["grupo"] in catalogo.GRUPOS_TREN_INFERIOR or r["patron"] == "gemelo",
+            lower_body=is_lower_body(r["grupo"], r["patron"]),
             in_load_model=r["en_modelo_carga"],
         )
         for r in rows

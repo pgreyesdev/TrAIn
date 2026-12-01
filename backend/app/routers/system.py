@@ -9,11 +9,12 @@ router = APIRouter(tags=["system"])
 
 @router.get("/health", response_model=s.Health)
 def health(request: Request) -> s.Health:
+    engine = getattr(request.app.state, "engine", None)
     return s.Health(
         status="ok",
         api_version=s.API_VERSION,
         database=ping(request.app.state.pool),
-        models_loaded=False,  # T14 loads the AI engine
-        model_version=None,
+        models_loaded=engine is not None,
+        model_version=None if engine is None else engine.version,
         llm_configured=get_settings().llm_configured,
     )
