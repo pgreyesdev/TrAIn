@@ -52,6 +52,13 @@ def day_training_data(users: int = 10, days: int = 30) -> pd.DataFrame:
                     "nivel": "intermedio",
                     "objetivo": "fuerza",
                     "dias_semana": 4,
+                    "fatiga_series_ewm": float(rng.normal(10, 2)),
+                    "fatiga_muscular_max_ewm": float(rng.normal(6, 2)),
+                    "deporte_ewm": 0.0,
+                    "fatiga_estimada": float(rng.normal(30, 5)),
+                    "sueno_medio_previo": 2.0,
+                    "energia_media_previa": 2.5,
+                    "tasa_deporte_previa": 0.0,
                 }
             )
     return pd.DataFrame(rows)
@@ -71,6 +78,8 @@ def test_status_and_fatigue_learn_and_round_trip(tmp_path: Path) -> None:
     assert status.metrics["f1_macro_model"] > status.metrics["f1_macro_majority"]
     assert fatigue.metrics["mae_model"] < fatigue.metrics["mae_mean"]
     assert "vol_pectoral" in status.feature_columns
+    assert "fatiga_estimada" in status.feature_columns
+    assert set(status.metrics) >= {"f1_entrenar", "f1_suave", "f1_descansar"}
 
     save_status_classifier(status, tmp_path / "status.joblib")
     save_fatigue_regressor(fatigue, tmp_path / "fatigue.joblib")
@@ -102,3 +111,16 @@ def test_status_rejects_unknown_classes() -> None:
 
     with pytest.raises(ValueError, match="clases desconocidas"):
         train_status_classifier(data)
+
+
+def test_custom_feature_columns_and_no_refit() -> None:
+    data = day_training_data()
+    columns = ["sueno", "cuerpo", "energia", "sexo"]
+
+    status = train_status_classifier(
+        data, random_state=1, feature_columns=columns, refit=False
+    )
+
+    assert status.feature_columns == tuple(columns)
+    # Without refit the estimator is the one fitted on the training users only.
+    assert status.estimator.n_features_in_ == len(columns)

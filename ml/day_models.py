@@ -13,6 +13,7 @@ always asks it before recommending.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -69,8 +70,9 @@ STATUS_F1_QUESTIONNAIRE_TARGET = 0.70
 FATIGUE_MAE_TARGET = 6.0
 
 
-def _validate_day_dataset(dataset: pd.DataFrame, target: str) -> pd.DataFrame:
-    feature_columns = day_feature_columns(dataset)
+def _validate_day_dataset(
+    dataset: pd.DataFrame, target: str, feature_columns: Sequence[str]
+) -> pd.DataFrame:
     required = {*feature_columns, target, "usuario_id"}
     missing = sorted(required.difference(dataset.columns))
     if missing:
@@ -115,10 +117,17 @@ def train_status_classifier(
     test_size: float = 0.2,
     random_state: int = 0,
     candidates: tuple[Algorithm, ...] | None = None,
+    feature_columns: Sequence[str] | None = None,
+    refit: bool = True,
 ) -> DayStatusClassifier:
-    """Classify ``entrenar`` / ``suave`` / ``descansar`` with balanced weights."""
-    usable = _validate_day_dataset(dataset, DAY_TARGET)
-    feature_columns = day_feature_columns(usable)
+    """Classify ``entrenar`` / ``suave`` / ``descansar`` with balanced weights.
+
+    ``feature_columns`` defaults to :func:`ml.features.day_feature_columns`. With
+    ``refit=False`` the returned estimator is the one fitted on the training
+    users only (used by :mod:`ml.evaluate`); otherwise it is refit on all rows.
+    """
+    feature_columns = list(feature_columns or day_feature_columns(dataset))
+    usable = _validate_day_dataset(dataset, DAY_TARGET, feature_columns)
     train, test = split_by_users(usable, test_size=test_size, random_state=random_state)
 
     def score(model: Pipeline, rows: pd.DataFrame) -> float:
@@ -171,6 +180,9 @@ def train_status_classifier(
         else None
     )
     class_share = test[DAY_TARGET].astype(str).value_counts(normalize=True)
+    per_class = f1_score(
+        target, predictions, labels=list(STATUS_CLASSES), average=None, zero_division=0
+    )
 
     metrics: Metrics = {
         "fit_rows": len(train),
@@ -182,6 +194,10 @@ def train_status_classifier(
         "f1_macro_majority": f1_majority,
         "f1_macro_model": f1_model,
         "f1_macro_questionnaire": f1_questionnaire,
+        **{
+            f"f1_{name}": float(value)
+            for name, value in zip(STATUS_CLASSES, per_class, strict=True)
+        },
         **{
             f"share_{name}": float(class_share.get(name, 0.0))
             for name in STATUS_CLASSES
@@ -197,7 +213,7 @@ def train_status_classifier(
         "training_users": int(usable["usuario_id"].nunique()),
     }
     return DayStatusClassifier(
-        estimator=fit(usable),
+        estimator=fit(usable) if refit else model,
         feature_columns=tuple(feature_columns),
         categorical_columns=DAY_CATEGORICAL_COLUMNS,
         metrics=metrics,
@@ -224,10 +240,15 @@ def train_fatigue_regressor(
     test_size: float = 0.2,
     random_state: int = 0,
     candidates: tuple[Algorithm, ...] | None = None,
+    feature_columns: Sequence[str] | None = None,
+    refit: bool = True,
 ) -> FatigueRegressor:
-    """Regress fatigue (0-100); predictions are clipped to that range."""
-    usable = _validate_day_dataset(dataset, FATIGUE_TARGET)
-    feature_columns = day_feature_columns(usable)
+    """Regress fatigue (0-100); predictions are clipped to that range.
+
+    ``feature_columns`` and ``refit`` work as in :func:`train_status_classifier`.
+    """
+    feature_columns = list(feature_columns or day_feature_columns(dataset))
+    usable = _validate_day_dataset(dataset, FATIGUE_TARGET, feature_columns)
     train, test = split_by_users(usable, test_size=test_size, random_state=random_state)
 
     def score(model: Pipeline, rows: pd.DataFrame) -> float:
@@ -284,7 +305,7 @@ def train_fatigue_regressor(
         "training_users": int(usable["usuario_id"].nunique()),
     }
     return FatigueRegressor(
-        estimator=fit(usable),
+        estimator=fit(usable) if refit else model,
         feature_columns=tuple(feature_columns),
         categorical_columns=DAY_CATEGORICAL_COLUMNS,
         metrics=metrics,
@@ -371,6 +392,11 @@ def print_status_report(metrics: Metrics, artifact_path: str | Path) -> None:
         f"{float(metrics['f1_macro_majority']):.2f}."
     )
     print(f"  {label}, todos los días: {float(metrics['f1_macro_model']):.2f}.")
+    if "f1_suave" in metrics:
+        per_class = ", ".join(
+            f"{name} {float(metrics[f'f1_{name}']):.2f}" for name in STATUS_CLASSES
+        )
+        print(f"  F1 por clase: {per_class}.")
     f1_questionnaire = metrics["f1_macro_questionnaire"]
     if f1_questionnaire is None:
         print(f"  {label}, días con cuestionario: sin datos.")

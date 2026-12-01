@@ -82,3 +82,32 @@ def test_cli_artifacts_load_in_another_process(tmp_path: Path) -> None:
 
     day = predict_day(status, fatigue, day_dataset(data).iloc[[0]])
     assert day.status in {"entrenar", "suave", "descansar"}
+
+    report = tmp_path / "evaluacion"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ml.evaluate",
+            "--datos",
+            str(data),
+            "--salida",
+            str(report),
+            "--semillas",
+            "0",
+            "--ablacion",
+        ],
+        cwd=ROOT,
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    text = (report / "evaluacion.md").read_text(encoding="utf-8")
+    for section in (
+        "Cambio de carga",
+        "Estado del día",
+        "Fatiga",
+        "Tiempo de predicción",
+    ):
+        assert section in text
+    assert "Modelo T11" in text
