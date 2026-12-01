@@ -280,10 +280,10 @@ def test_layer3_after_session(db_client: TestClient, conn: psycopg.Connection) -
     assert by_date["2026-12-01"]["volumen_por_musculo"]  # weighted sets per muscle (JSONB)
 
 
-def test_recommendations_not_ready_and_chat_placeholder(db_client: TestClient) -> None:
+def test_recommendations_without_models_and_chat_placeholder(db_client: TestClient) -> None:
     user = create_user(db_client)
     response = db_client.get(f"/users/{user['id']}/recommendations", params={"sleep": 3})
-    assert response.status_code == 503 and "T14" in response.json()["detail"]
+    assert response.status_code == 503 and "ml.train" in response.json()["detail"]
     reply = db_client.post("/chat", json={"user_id": user["id"], "message": "hola"})
     assert reply.status_code == 200 and reply.json()["status"] == "error"
 

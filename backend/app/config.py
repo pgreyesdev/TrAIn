@@ -11,6 +11,7 @@ from dotenv import load_dotenv
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 DEFAULT_DATABASE_URL = "postgresql://train:train@localhost:5432/train"
+DEFAULT_MODELS_DIR = Path(__file__).resolve().parents[2] / "ml" / "artifacts"
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,7 @@ class Settings:
     anthropic_api_key: str
     openai_api_key: str
     max_messages_per_day: int
+    models_dir: Path
 
     @property
     def llm_configured(self) -> bool:
@@ -42,4 +44,5 @@ def get_settings() -> Settings:
         anthropic_api_key=_clean(os.getenv("ANTHROPIC_API_KEY")),
         openai_api_key=_clean(os.getenv("OPENAI_API_KEY")),
         max_messages_per_day=int(_clean(os.getenv("MAX_MESSAGES_PER_DAY")) or 30),
+        models_dir=Path(_clean(os.getenv("MODELS_DIR")) or DEFAULT_MODELS_DIR),
     )

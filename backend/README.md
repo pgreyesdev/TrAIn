@@ -33,7 +33,7 @@ O todo con Docker, desde la raíz: `docker compose up -d --build --wait` levanta
 | `POST /users`, `GET /users/{id}`, `GET /users/{id}/program` | Hecho |
 | `POST /sessions`, `GET /users/{id}/sessions` | Hecho |
 | `GET /users/{id}/progress` | Hecho (lee `rendimiento_ejercicio`) |
-| `GET /users/{id}/recommendations` | T14: de momento 503 con un mensaje claro |
+| `GET /users/{id}/recommendations` | Hecho (T14): Motor de IA; 503 si no hay modelos entrenados |
 | `POST /chat` | Agente: de momento `status: "error"` con un texto para la app |
 
 Cómo funciona:
@@ -44,6 +44,28 @@ Cómo funciona:
 - **`next_day`:** el siguiente al día de rutina de la última sesión del programa activo, de forma cíclica.
 - **Errores:** 404 si no existe el usuario, un ejercicio, el programa (o es de otro usuario) o la zona de dolor; 409 si ya hay una sesión del mismo usuario, fecha, día de rutina y hora de inicio (protege de reenvíos de la app); 503 si la BD no responde o no tiene el esquema. Si algo falla no se guarda nada.
 - **Configuración:** `backend/.env` (`DATABASE_URL`, claves del LLM, `MAX_MESSAGES_PER_DAY`). Las variables del entorno ganan al `.env`.
+
+## Recomendaciones (T14)
+
+`GET /users/{id}/recommendations` usa los tres modelos de `ml/` (cambio de carga, estado del día y fatiga). Hay que entrenarlos antes; los artefactos no se suben:
+
+```bash
+cd train_datos && python generar.py --usuarios 10000 && cd ..   # dataset (T07), unos minutos
+python -m ml.train                                               # ml/artifacts/*.joblib
+cd backend && uvicorn app.main:app --reload --port 8000           # /health: "models_loaded": true
+```
+
+El backend carga los artefactos al arrancar desde `MODELS_DIR` (por defecto `ml/artifacts/`; en Docker se monta esa carpeta). Sin ellos la API arranca igual: `/health` dice `"models_loaded": false` y las recomendaciones responden 503 con la instrucción. Se cargan con la misma versión de scikit-learn con la que se entrenaron.
+
+Cómo funciona (`app/ml/predictor.py`):
+
+- **Mismas variables que en el entrenamiento.** Lee de PostgreSQL las capas 1-2 del usuario con los nombres y tipos de los Parquet y llama a las funciones de `ml/features.py` (`build_load_features`, `build_day_features`, que incluye `build_history_features`) y a `calcular_estado_diario` de `simulador/derivados.py`. "Hoy" se añade como una sesión más con el cuestionario de la petición. `tests/test_recommendations.py` genera un dataset pequeño, entrena los modelos, envía las sesiones de un usuario por la API y comprueba que las variables coinciden con las de `ml.features` sobre los Parquet. Única diferencia: en dominadas con lastre la etiqueta del simulador usa el peso corporal latente del día y la app el último peso medido (hasta un par de kg).
+- **Sin fuga de información:** solo se usan datos de días **anteriores** a `date` (más el cuestionario de ese día), así que una recomendación de un día pasado ve lo que el usuario tenía al empezar ese día.
+- **Cargas:** para cada ejercicio del día de rutina con `in_load_model` y tipo `externa` o `corporal_lastre`, `recommend_load` predice el cambio de la carga efectiva, lo redondea al incremento y lo limita con `tope_seguridad` (`capped`). En dominadas con lastre se sugiere el lastre con el último peso corporal medido. Sin historial del ejercicio, los campos de carga van a `null`.
+- **Explicación** (`app/ml/explain.py`): plantillas en español a partir del estado, la fatiga, el cuestionario, la racha de días y cuántas cargas suben, se mantienen o bajan; con dolor, recomienda consultar a un profesional. No llama al LLM.
+- **Guardado:** borra y vuelve a escribir las filas del día en `recomendacion` (`estado`, `fatiga` y una `carga` por ejercicio con sugerencia, con `modelo_version`).
+- **Tiempo:** unos 0,3-0,5 s con un año de historial. Los Random Forest predicen con un solo hilo (con `n_jobs=-1` cada predicción de una fila tardaba ~80 ms).
+- `model_version`: fecha de los artefactos y algoritmo de cada modelo (carga+estado+fatiga), p. ej. `2026.12.01-rf+rf+hgb`.
 
 Pruebas con PostgreSQL: usan una BD desechable cuyo nombre termina en `_test` (la `train_test` que crea Docker), recrean el esquema y la vacían antes de cada prueba:
 
