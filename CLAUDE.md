@@ -104,6 +104,8 @@ Pruebas de `train_datos`: `cd train_datos && pytest tests` (la carga en PostgreS
 
 Contrato de la API (T03): [`docs/api.md`](docs/api.md), modelos en `backend/app/schemas.py` y servidor simulado en `backend/app/mock.py`. JSON con campos en inglés `snake_case` y valores enumerados en español (los de la BD).
 
+Backend base hecho (T13): `backend/app/main.py` con usuarios, programa, sesiones/series, historial y progreso sobre PostgreSQL; la capa 3 se recalcula tras cada `POST /sessions` en `backend/app/derived.py` con `simulador/derivados.py`. Pendiente: recomendaciones (T14, ahora 503) y chat. Pruebas con `TRAIN_TEST_DSN` (BD `*_test`). Detalles en `backend/README.md`.
+
 Endpoints mínimos:
 - `POST /users`, `GET /users/{id}`
 - `POST /sessions` (sesión con cuestionario y series), `GET /users/{id}/sessions`

@@ -413,4 +413,4 @@ Abre `http://localhost:8000/docs`. Hay un usuario de demo (`id = 1`) con una rut
 
 1. **Cuestionario en `GET /recommendations`:** va como parámetros de consulta y no se guarda hasta el `POST /sessions`. Alternativa: crear la sesión al empezar (`POST /sessions` con el cuestionario) y completarla al final con `PATCH`. Se ha elegido lo primero porque es más simple y no deja sesiones a medias.
 2. **`GET` que escribe en `recomendacion`:** lo pide `CLAUDE.md`. Si molesta, se puede pasar a `POST /users/{id}/recommendations` sin cambiar el cuerpo de la respuesta.
-3. **Ids de la app dentro del patrón del simulador:** cargar todos los datos sintéticos antes de que la app inserte (pendiente de T08).
+3. **Ids de la app dentro del patrón del simulador:** cargar todos los datos sintéticos antes de que la app inserte (resuelto en T08: `cargar_postgres.py` se niega a cargar sobre una BD con datos). El backend (T13) nunca deduce el usuario a partir de un id.

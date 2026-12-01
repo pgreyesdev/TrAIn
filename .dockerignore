@@ -1,0 +1,13 @@
+# Only what backend/Dockerfile copies is needed; keep data, models and secrets out.
+**/.env
+**/datos/
+**/datos_*/
+**/*.parquet
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+.git/
+.venv/
+android/
+ml/artifacts/
+docs/

@@ -4,7 +4,7 @@ name: train
 # Valores por defecto sobrescribibles con un .env en la raíz del repositorio:
 # TRAIN_DB_USER, TRAIN_DB_PASSWORD, TRAIN_DB_NAME, TRAIN_DB_PORT.
 # DSN por defecto: postgresql://train:train@localhost:5432/train
-# El servicio del backend se añadirá en la T13.
+# Backend (T13): `docker compose up -d --build` levanta la BD y la API en localhost:8000.
 
 services:
   db:
@@ -30,6 +30,31 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      # Claves del LLM y MAX_MESSAGES_PER_DAY (opcional; nunca se sube).
+      - path: backend/.env
+        required: false
+    environment:
+      # Dentro de Docker la BD es el servicio db (gana a la DATABASE_URL de backend/.env).
+      DATABASE_URL: postgresql://${TRAIN_DB_USER:-train}:${TRAIN_DB_PASSWORD:-train}@db:5432/${TRAIN_DB_NAME:-train}
+    ports:
+      # Solo en 127.0.0.1; el emulador de Android llega con http://10.0.2.2:8000.
+      - "127.0.0.1:${TRAIN_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   pgdata:  # se llama train_pgdata (prefijo del proyecto)
