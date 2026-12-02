@@ -34,7 +34,7 @@ O todo con Docker, desde la raíz: `docker compose up -d --build --wait` levanta
 | `POST /sessions`, `GET /users/{id}/sessions` | Hecho |
 | `GET /users/{id}/progress` | Hecho (lee `rendimiento_ejercicio`) |
 | `GET /users/{id}/recommendations` | Hecho (T14): Motor de IA; 503 si no hay modelos entrenados |
-| `POST /chat` | Agente: de momento `status: "error"` con un texto para la app |
+| `POST /chat` | Agente: de momento `status: "error"` con un texto para la app (base de conocimiento y seguridad hechas en la T19; el LLM llega en la T20) |
 
 Cómo funciona:
 
@@ -86,5 +86,22 @@ Sin `TRAIN_TEST_DSN` solo se ejecutan las que no necesitan BD (contrato, ajustes
 | `test_derived.py` | La capa 3 de la API es la misma que calcula `generar.py` |
 | `test_recommendations.py` | Motor de IA: mismas variables que en el entrenamiento, tope de seguridad, < 1 s, guardado en `recomendacion`, carga de modelos al arrancar, artefactos cambiados, sin fuga de información, dominadas sin peso corporal |
 | `test_explain.py` | Plantillas de la explicación |
+| `test_agent_knowledge.py` | Base de conocimiento del agente: documentos válidos, recuperación de 34 preguntas, rapidez (T19) |
+| `test_agent_safety.py` | Seguridad del agente: clasificación de mensajes, respuestas fijas, derivación obligatoria, system prompt (T19) |
 
 Cobertura de `app/`: 98 % (`pip install pytest-cov && pytest --cov=app`). En `ml/tests/test_artifacts.py` están las del Motor de IA sin entrenar nada: artefactos incompatibles o de otra versión, validación de `recommend_load`, redondeo y tope de seguridad, recorte de la fatiga a 0-100 y el informe de evaluación.
+
+## Base de conocimiento y seguridad del agente (T19)
+
+En `app/agent/`, sin BD ni clave de API. Detalles, fuentes y resultados en [`../docs/T19_base_conocimiento_agente.md`](../docs/T19_base_conocimiento_agente.md).
+
+```bash
+python -m app.agent.rag "¿cuánto descanso entre series?"            # fragmentos recuperados
+python -m app.agent.rag --prompt "me duele la rodilla en sentadilla"   # system prompt del mensaje
+pytest tests/test_agent_knowledge.py tests/test_agent_safety.py
+```
+
+- `knowledge/*.md`: 6 documentos en español (progresión, descanso, técnica, hidratación y nutrición, dolor y lesiones, cómo funciona TrAIn), cada uno con sus fuentes. Cada sección `##` es un fragmento.
+- `rag.py`: BM25 con un *stemmer* ligero del español; 3 fragmentos por mensaje. Acierta el fragmento entre los 3 primeros en las 34 preguntas de prueba.
+- `safety.py`: urgencias y autolesiones se responden con un texto fijo (112, 024) sin llamar al LLM; con dolor o temas médicos se añade un aviso al prompt y, si la respuesta no deriva a un profesional, `ensure_referral` lo añade.
+- `prompts.py` y `context.py`: `prepare_turn(message, history)` devuelve el system prompt, los fragmentos, la clasificación y la respuesta fija si la hay. Lo usará `POST /chat` (T20).
