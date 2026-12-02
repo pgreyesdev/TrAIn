@@ -12,6 +12,8 @@ from dotenv import load_dotenv
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 DEFAULT_DATABASE_URL = "postgresql://train:train@localhost:5432/train"
 DEFAULT_MODELS_DIR = Path(__file__).resolve().parents[2] / "ml" / "artifacts"
+# Model of each provider when LLM_MODEL is empty (T20). Change it in backend/.env.
+DEFAULT_LLM_MODELS = {"anthropic": "claude-haiku-5-5", "openai": "gpt-5-mini"}
 
 
 @dataclass(frozen=True)
@@ -22,11 +24,20 @@ class Settings:
     openai_api_key: str
     max_messages_per_day: int
     models_dir: Path
+    llm_model: str = ""
+    llm_timeout_s: float = 30.0
 
     @property
     def llm_configured(self) -> bool:
-        key = self.openai_api_key if self.llm_provider == "openai" else self.anthropic_api_key
-        return bool(key)
+        return bool(self.llm_api_key)
+
+    @property
+    def llm_api_key(self) -> str:
+        return self.openai_api_key if self.llm_provider == "openai" else self.anthropic_api_key
+
+    @property
+    def llm_model_name(self) -> str:
+        return self.llm_model or DEFAULT_LLM_MODELS.get(self.llm_provider, "")
 
 
 def _clean(value: str | None) -> str:
@@ -45,4 +56,6 @@ def get_settings() -> Settings:
         openai_api_key=_clean(os.getenv("OPENAI_API_KEY")),
         max_messages_per_day=int(_clean(os.getenv("MAX_MESSAGES_PER_DAY")) or 30),
         models_dir=Path(_clean(os.getenv("MODELS_DIR")) or DEFAULT_MODELS_DIR),
+        llm_model=_clean(os.getenv("LLM_MODEL")),
+        llm_timeout_s=float(_clean(os.getenv("LLM_TIMEOUT_S")) or 30),
     )

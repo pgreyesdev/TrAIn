@@ -213,7 +213,7 @@ def test_health_with_database(db_client: TestClient) -> None:
     assert body["database"] is True and body["models_loaded"] is False and body["model_version"] is None
 
 
-def test_chat_validation_and_placeholder(db_client: TestClient, user: dict) -> None:
+def test_chat_validation_and_no_api_key(db_client: TestClient, user: dict) -> None:
     ok = db_client.post(
         "/chat",
         json={
@@ -224,8 +224,8 @@ def test_chat_validation_and_placeholder(db_client: TestClient, user: dict) -> N
     )
     assert ok.status_code == 200
     body = ok.json()
-    assert body["status"] == "error" and body["reply"] and body["tools_used"] == []
-    assert body["messages_left_today"] >= 0
+    assert body["status"] == "no_api_key" and "clave" in body["reply"] and body["tools_used"] == []
+    assert body["messages_left_today"] == 30
     turn = {"role": "assistant", "content": "hola"}
     for bad in (
         {"message": ""},

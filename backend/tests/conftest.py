@@ -23,6 +23,7 @@ from fastapi.testclient import TestClient
 from psycopg_pool import ConnectionPool
 
 from app import REPO_ROOT
+from app.agent.limits import DailyLimiter
 from app.db import create_pool
 from app.main import create_app
 from train_datos.simulador import catalogo
@@ -96,5 +97,7 @@ def db_client(pool: ConnectionPool, conn: psycopg.Connection) -> Iterator[TestCl
     app = create_app()
     app.state.pool = pool
     app.state.engine = None  # no AI engine unless a test installs one (tests/test_recommendations.py)
+    app.state.llm = None  # no LLM (chat answers no_api_key) unless a test installs one (tests/test_chat.py)
+    app.state.chat_limiter = DailyLimiter(30)
     with TestClient(app) as client:
         yield client

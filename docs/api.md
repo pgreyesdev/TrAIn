@@ -372,6 +372,8 @@ Puntos de más antiguo a más reciente. `top_load_kg` es `carga_efectiva_top` (e
 | `limit_reached` | Se alcanzó `MAX_MESSAGES_PER_DAY` | 200 |
 | `error` | El proveedor del LLM falló o tardó demasiado | 200 |
 
+Orden de las comprobaciones en el backend real (T20): usuario inexistente → 404; urgencia o autolesión (T19) → `ok` con un texto fijo (112 o 024), sin llamar al LLM y sin gastar mensajes; sin clave → `no_api_key`; límite alcanzado → `limit_reached`; si no, el agente. Solo gastan del límite diario las respuestas `ok` del LLM; un `error` no cuenta. `tools_used` lista las herramientas consultadas (`get_recommendation`, `get_history`, `get_progress`), una vez cada una.
+
 En todos los casos `reply` es un texto en español que la app enseña tal cual (por ejemplo, "El chat no está disponible: falta configurar la clave del asistente."). Así la falta de clave da un mensaje claro en lugar de un error. La app nunca llama al proveedor del LLM: la clave solo vive en el backend.
 
 ## 4. Flujos de la app

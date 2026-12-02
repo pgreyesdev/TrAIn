@@ -73,6 +73,27 @@ def get_recommendations(
             raise repo.not_found(f"Grupo muscular {pain_zone_id} no encontrado")
 
     answers = {"sleep": sleep, "body": body, "energy": energy, "extra_activity": extra_activity, "pain": pain}
+    result = build_recommendation(conn, engine, program, date, day, answers)
+    _save(conn, result)
+    return result
+
+
+def build_recommendation(
+    conn: psycopg.Connection,
+    engine: predictor.Engine,
+    program: s.Program,
+    date: dt.date,
+    day: s.ProgramDay,
+    answers: dict[str, int | bool | None],
+) -> s.Recommendation:
+    """The recommendation of ``day`` on ``date``, without saving it (the agent's
+    ``get_recommendation`` tool uses it too). ``answers``: the questionnaire
+    (``sleep``, ``body``, ``energy``, ``extra_activity``, ``pain``; ``None`` if not answered)."""
+    user_id = program.user_id
+    day_number = day.day
+    sleep, body, energy = answers.get("sleep"), answers.get("body"), answers.get("energy")
+    extra_activity, pain = answers.get("extra_activity"), answers.get("pain")
+    answers = {"sleep": sleep, "body": body, "energy": energy, "extra_activity": extra_activity, "pain": pain}
     questionnaire_used = any(v is not None for v in answers.values())
     data = predictor.read_user_data(
         conn,
@@ -125,7 +146,7 @@ def get_recommendations(
             if planned[x.exercise_id].modeled and loads[x.exercise_id].last_date is None
         ),
     )
-    result = s.Recommendation(
+    return s.Recommendation(
         user_id=user_id,
         date=date,
         program_day=day_number,
@@ -138,8 +159,6 @@ def get_recommendations(
         model_version=engine.version,
         generated_at=dt.datetime.now(dt.UTC).replace(microsecond=0),
     )
-    _save(conn, result)
-    return result
 
 
 def _planned(conn: psycopg.Connection, exercise_ids: list[int]) -> dict[int, predictor.PlannedExercise]:

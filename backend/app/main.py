@@ -1,4 +1,4 @@
-"""TrAIn backend (T13-T14): FastAPI over PostgreSQL with the T03 contract and the AI engine.
+"""TrAIn backend (T13-T14, T20): FastAPI over PostgreSQL with the T03 contract, the AI engine and the agent.
 
 Run from ``backend/`` (with the DB of ``docker-compose.yml`` up)::
 
@@ -60,8 +60,8 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="TrAIn API",
         version=s.API_VERSION,
-        summary="Backend de TrAIn: registro, historial, derivados (T13) y Motor de IA (T14).",
-        description="Contrato en docs/api.md. El chat todavía no está conectado.",
+        summary="Backend de TrAIn: registro, historial, derivados (T13), Motor de IA (T14) y agente (T20).",
+        description="Contrato en docs/api.md.",
         openapi_tags=TAGS,
         lifespan=lifespan,
     )
