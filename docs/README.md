@@ -13,5 +13,6 @@
 | `evaluacion_motor.md` | T12: métricas del Motor de IA frente a las líneas base |
 | `T19_base_conocimiento_agente.md` | T19: base de conocimiento del agente, fuentes, recuperación (RAG) y reglas de seguridad |
 | `T20_agente_llm.md` | T20: capa LLM intercambiable, herramientas del agente y `POST /chat` |
+| `T24_evaluacion_agente.md` | T24: evaluación del agente con 30 preguntas, revisión a mano y comparativa Claude / OpenAI |
 
 Si cambia una decisión, una fecha o un criterio, actualiza `contexto_TrAIn.md`, `CLAUDE.md`, el acta del wiki y el tablero.
