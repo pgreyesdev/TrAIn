@@ -97,6 +97,13 @@ TRAIN_TEST_DSN=postgresql://train:train@localhost:5432/train_test pytest
 
 O con Docker, desde la raíz: `docker compose up -d --build --wait` (BD y API en `localhost:8000`).
 
+Agente (T19–T20, detalles en [`docs/T20_agente_llm.md`](docs/T20_agente_llm.md)). Pon la clave en `backend/.env` (`ANTHROPIC_API_KEY` u `OPENAI_API_KEY`, según `LLM_PROVIDER`) y reinicia el backend; sin clave, el chat responde `no_api_key`:
+
+```bash
+cd backend
+python -m app.agent.agent --user 1 "¿Por qué hoy me toca suave?"   # una pregunta al agente real (BD de demo)
+```
+
 Pruebas (T15). Todas, como en la integración continua (`.github/workflows/tests.yml`, en cada PR y en cada push a `main`):
 
 ```bash
