@@ -25,6 +25,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import REPO_ROOT
+from app.agent.tools import ToolBox
 from app.config import get_settings
 from app.main import create_app
 from app.ml import predictor
@@ -393,3 +394,32 @@ def test_weighted_pullups_need_body_weight(
     r = next(x for x in response.json()["loads"] if x["exercise_id"] == 9)
     assert r["last_date"] == "2026-11-30" and r["last_load_kg"] == 10.0
     assert r["change_kg"] is None and r["suggested_load_kg"] is None
+
+
+def test_agent_tool_computes_or_reads_the_recommendation(
+    loaded: TestClient, conn: psycopg.Connection, user_id: int
+) -> None:
+    """``get_recommendation`` (T20): without a saved one it computes it (no questionnaire,
+    nothing saved); after the Hoy screen asked for it, it returns that one."""
+    last = conn.execute("SELECT max(fecha) AS d FROM sesion WHERE usuario_id = %s", (user_id,)).fetchone()[
+        "d"
+    ]
+    date = last + pd.Timedelta(days=1)
+    tools = ToolBox(conn, user_id, loaded.app.state.engine, date)
+    computed = tools.get_recommendation()
+    assert computed["origen"].startswith("calculada") and computed["fecha"] == date
+    assert computed["estado"] in {"entrenar", "suave", "descansar"} and 0 <= computed["fatiga"] <= 100
+    assert any(x["carga_sugerida_kg"] is not None for x in computed["cargas"])
+    count = "SELECT count(*) AS n FROM recomendacion WHERE usuario_id = %s"
+    assert conn.execute(count, (user_id,)).fetchone()["n"] == 0
+
+    shown = loaded.get(
+        f"/users/{user_id}/recommendations", params={"date": date.isoformat(), "sleep": 1}
+    ).json()
+    conn.commit()  # see the rows the API saved
+    stored = tools.get_recommendation(date.isoformat())
+    assert stored["origen"].startswith("la que vio") and stored["estado"] == shown["status"]
+    assert stored["fatiga"] == shown["fatigue"]
+    assert [x["carga_sugerida_kg"] for x in stored["cargas"]] == [
+        x["suggested_load_kg"] for x in shown["loads"] if x["suggested_load_kg"] is not None
+    ]

@@ -34,7 +34,7 @@ O todo con Docker, desde la raíz: `docker compose up -d --build --wait` levanta
 | `POST /sessions`, `GET /users/{id}/sessions` | Hecho |
 | `GET /users/{id}/progress` | Hecho (lee `rendimiento_ejercicio`) |
 | `GET /users/{id}/recommendations` | Hecho (T14): Motor de IA; 503 si no hay modelos entrenados |
-| `POST /chat` | Agente: de momento `status: "error"` con un texto para la app (base de conocimiento y seguridad hechas en la T19; el LLM llega en la T20) |
+| `POST /chat` | Hecho (T20): agente con LLM (Claude u OpenAI), herramientas y base de conocimiento; `no_api_key` sin clave |
 
 Cómo funciona:
 
@@ -88,6 +88,8 @@ Sin `TRAIN_TEST_DSN` solo se ejecutan las que no necesitan BD (contrato, ajustes
 | `test_explain.py` | Plantillas de la explicación |
 | `test_agent_knowledge.py` | Base de conocimiento del agente: documentos válidos, recuperación de 34 preguntas, rapidez (T19) |
 | `test_agent_safety.py` | Seguridad del agente: clasificación de mensajes, respuestas fijas, derivación obligatoria, system prompt (T19) |
+| `test_agent_llm.py` | Capa LLM (formato de Anthropic y OpenAI con clientes simulados, errores, elección del proveedor), bucle de herramientas, derivación y límite diario (T20) |
+| `test_chat.py` | `POST /chat` con un LLM simulado: herramientas sobre la BD, `no_api_key`, urgencias sin LLM, límite diario, errores del proveedor; búsqueda de ejercicios y entradas no válidas (T20) |
 
 Cobertura de `app/`: 98 % (`pip install pytest-cov && pytest --cov=app`). En `ml/tests/test_artifacts.py` están las del Motor de IA sin entrenar nada: artefactos incompatibles o de otra versión, validación de `recommend_load`, redondeo y tope de seguridad, recorte de la fatiga a 0-100 y el informe de evaluación.
 
@@ -104,4 +106,23 @@ pytest tests/test_agent_knowledge.py tests/test_agent_safety.py
 - `knowledge/*.md`: 6 documentos en español (progresión, descanso, técnica, hidratación y nutrición, dolor y lesiones, cómo funciona TrAIn), cada uno con sus fuentes. Cada sección `##` es un fragmento.
 - `rag.py`: BM25 con un *stemmer* ligero del español; 3 fragmentos por mensaje. Acierta el fragmento entre los 3 primeros en las 34 preguntas de prueba.
 - `safety.py`: urgencias y autolesiones se responden con un texto fijo (112, 024) sin llamar al LLM; con dolor o temas médicos se añade un aviso al prompt y, si la respuesta no deriva a un profesional, `ensure_referral` lo añade.
-- `prompts.py` y `context.py`: `prepare_turn(message, history)` devuelve el system prompt, los fragmentos, la clasificación y la respuesta fija si la hay. Lo usará `POST /chat` (T20).
+- `prompts.py` y `context.py`: `prepare_turn(message, history)` devuelve el system prompt, los fragmentos, la clasificación y la respuesta fija si la hay. Lo usa `POST /chat` (T20).
+
+## Agente: LLM, herramientas y `/chat` (T20)
+
+Detalles y decisiones en [`../docs/T20_agente_llm.md`](../docs/T20_agente_llm.md). Pon la clave en `backend/.env` y reinicia:
+
+```bash
+# backend/.env
+LLM_PROVIDER=anthropic            # o openai
+ANTHROPIC_API_KEY=sk-ant-...      # o OPENAI_API_KEY=sk-...
+LLM_MODEL=                        # vacío: claude-haiku-5-5 / gpt-5-mini
+
+python -m app.agent.agent --user 1 "¿Por qué hoy me toca suave?"   # prueba en la terminal (BD de demo)
+pytest tests/test_agent_llm.py tests/test_chat.py                  # sin clave ni red (LLM simulado)
+```
+
+- `app/agent/llm.py`: interfaz `LLM.complete(system, messages, tools)` con `AnthropicLLM` (Messages API) y `OpenAILLM` (Chat Completions). La conversación y las herramientas van en un formato común; cada clase lo traduce. Errores y tiempos de espera (`LLM_TIMEOUT_S`, 30 s, 1 reintento) se convierten en `LLMError`.
+- `app/agent/tools.py`: `get_recommendation` (la guardada en `recomendacion` si la persona abrió Hoy; si no, la calcula con el Motor sin cuestionario y sin guardarla), `get_history` (sesiones de los últimos días con cuestionario y series) y `get_progress` (evolución de un ejercicio por su nombre). Siempre del `user_id` de la petición; cada llamada en un *savepoint* y, si falla, el LLM recibe `{"error": ...}`.
+- `app/agent/agent.py`: `prepare_turn` (T19) → LLM → herramientas → LLM, hasta 4 rondas; después tiene que contestar sin herramientas. La respuesta pasa por `finish_reply` (derivación a un profesional).
+- `app/routers/chat.py`: urgencias sin LLM, `no_api_key`, límite `MAX_MESSAGES_PER_DAY` por usuario y día (en memoria; solo cuentan las respuestas `ok`) y `error` si el proveedor falla. Registra en el log el proveedor, el tiempo, las herramientas y los fragmentos usados.
