@@ -15,7 +15,7 @@ from app.main import create_app
 from app.ml import predictor
 
 ENV_KEYS = ("DATABASE_URL", "LLM_PROVIDER", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "MAX_MESSAGES_PER_DAY",
-            "MODELS_DIR")  # fmt: skip
+            "MODELS_DIR", "LLM_MODEL", "LLM_TIMEOUT_S")  # fmt: skip
 UNREACHABLE_DB = "postgresql://nobody:x@127.0.0.1:1/none_test"
 
 
