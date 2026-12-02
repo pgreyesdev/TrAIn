@@ -4,12 +4,13 @@
 
 name: Pruebas
 
+# Markdown is skipped except the agent's knowledge base, which the tests index.
 on:
   push:
     branches: [main]
-    paths-ignore: ["android/**", "**.md"]
+    paths: ["**", "!android/**", "!**.md", "backend/app/agent/knowledge/**"]
   pull_request:
-    paths-ignore: ["android/**", "**.md"]
+    paths: ["**", "!android/**", "!**.md", "backend/app/agent/knowledge/**"]
   workflow_dispatch:
 
 concurrency:
