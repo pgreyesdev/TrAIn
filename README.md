@@ -104,6 +104,14 @@ cd backend
 python -m app.agent.agent --user 1 "¿Por qué hoy me toca suave?"   # una pregunta al agente real (BD de demo)
 ```
 
+Evaluación del agente (T24, detalles en [`docs/T24_evaluacion_agente.md`](docs/T24_evaluacion_agente.md)): 30 preguntas con cada proveedor, CSV para revisar a mano y tabla comparativa:
+
+```bash
+cd backend
+python -m app.agent.evaluation run --provider anthropic --provider openai   # escribe evaluation/results/*.csv
+python -m app.agent.evaluation summary evaluation/results/*.csv             # tras rellenar la columna correcta
+```
+
 Pruebas (T15). Todas, como en la integración continua (`.github/workflows/tests.yml`, en cada PR y en cada push a `main`):
 
 ```bash

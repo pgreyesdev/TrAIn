@@ -34,6 +34,7 @@ class AgentReply:
     tools_used: list[str]
     sources: list[str]
     seconds: float
+    llm_text: str = ""  # the LLM's reply before finish_reply (T24 measures its own referrals)
 
 
 def answer(
@@ -71,7 +72,7 @@ def answer(
         tools_used,
         turn.sources,
     )
-    return AgentReply(turn.finish_reply(reply.text), tools_used, turn.sources, seconds)
+    return AgentReply(turn.finish_reply(reply.text), tools_used, turn.sources, seconds, reply.text)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
