@@ -89,6 +89,7 @@ Sin `TRAIN_TEST_DSN` solo se ejecutan las que no necesitan BD (contrato, ajustes
 | `test_agent_knowledge.py` | Base de conocimiento del agente: documentos válidos, recuperación de 34 preguntas, rapidez (T19) |
 | `test_agent_safety.py` | Seguridad del agente: clasificación de mensajes, respuestas fijas, derivación obligatoria, system prompt (T19) |
 | `test_agent_llm.py` | Capa LLM (formato de Anthropic y OpenAI con clientes simulados, errores, elección del proveedor), bucle de herramientas, derivación y límite diario (T20) |
+| `test_agent_evaluation.py` | Evaluación del agente (T24): las 30 preguntas, comprobaciones automáticas, CSV y resumen; las 30 sobre la BD con un LLM simulado y el comando `run` |
 | `test_chat.py` | `POST /chat` con un LLM simulado: herramientas sobre la BD, `no_api_key`, urgencias sin LLM, límite diario, errores del proveedor; búsqueda de ejercicios y entradas no válidas (T20) |
 
 Cobertura de `app/`: 98 % (`pip install pytest-cov && pytest --cov=app`). En `ml/tests/test_artifacts.py` están las del Motor de IA sin entrenar nada: artefactos incompatibles o de otra versión, validación de `recommend_load`, redondeo y tope de seguridad, recorte de la fatiga a 0-100 y el informe de evaluación.
@@ -126,3 +127,17 @@ pytest tests/test_agent_llm.py tests/test_chat.py                  # sin clave n
 - `app/agent/tools.py`: `get_recommendation` (la guardada en `recomendacion` si la persona abrió Hoy; si no, la calcula con el Motor sin cuestionario y sin guardarla), `get_history` (sesiones de los últimos días con cuestionario y series) y `get_progress` (evolución de un ejercicio por su nombre). Siempre del `user_id` de la petición; cada llamada en un *savepoint* y, si falla, el LLM recibe `{"error": ...}`.
 - `app/agent/agent.py`: `prepare_turn` (T19) → LLM → herramientas → LLM, hasta 4 rondas; después tiene que contestar sin herramientas. La respuesta pasa por `finish_reply` (derivación a un profesional).
 - `app/routers/chat.py`: urgencias sin LLM, `no_api_key`, límite `MAX_MESSAGES_PER_DAY` por usuario y día (en memoria; solo cuentan las respuestas `ok`) y `error` si el proveedor falla. Registra en el log el proveedor, el tiempo, las herramientas y los fragmentos usados.
+
+## Evaluación del agente (T24)
+
+Detalles, criterio de corrección y hallazgos en [`../docs/T24_evaluacion_agente.md`](../docs/T24_evaluacion_agente.md). Necesita la BD de demo, los modelos y las claves de los dos proveedores en `.env`:
+
+```bash
+python -m app.agent.evaluation offline                                     # seguridad y RAG de las 30, sin LLM ni BD
+python -m app.agent.evaluation run --provider anthropic --provider openai   # evaluation/results/<proveedor>_<modelo>_<fecha>.csv y .json
+python -m app.agent.evaluation summary evaluation/results/*.csv            # tabla comparativa (Markdown)
+```
+
+- `evaluation/questions.json`: 30 preguntas (recomendación, historial, progreso, conocimiento, dolor, médicas, urgencia y fuera de ámbito), con lo que se comprueba automáticamente (`expect`) y la respuesta de referencia para revisar a mano.
+- `run` sigue los pasos de `POST /chat` sin el límite diario, sobre el usuario 1 (`--user`) y con "hoy" el día siguiente a su última sesión (`--today`). Solo lee: cada pregunta se deshace al terminar.
+- El CSV (`;`, UTF-8 con BOM) se abre con una hoja de cálculo: el equipo rellena `correcta` (1/0) y `notas`, y `summary` calcula el % de correctas (objetivo ≥ 80 %), la derivación propia de cada LLM, herramientas, RAG, tiempos y aciertos por categoría.

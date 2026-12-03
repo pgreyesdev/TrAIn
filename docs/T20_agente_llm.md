@@ -59,4 +59,4 @@ Además se comprobó que los SDK reales (`anthropic` y `openai`) serializan bien
 
 - Probar con las claves reales (Pablo): `python -m app.agent.agent --user 1 "..."` desde `backend/` con la BD de demo; el log muestra proveedor, tiempo, herramientas y fragmentos.
 - T21: pantalla Chat en la app (guarda el historial y lo envía en cada mensaje).
-- T24: evaluación con 30 preguntas y comparativa Claude / OpenAI (cambiando `LLM_PROVIDER`).
+- ~~T24: evaluación con 30 preguntas y comparativa Claude / OpenAI~~: preparada, ver [`T24_evaluacion_agente.md`](T24_evaluacion_agente.md); falta ejecutarla con las claves.

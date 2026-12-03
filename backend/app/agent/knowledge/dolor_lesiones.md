@@ -55,7 +55,7 @@ Detén el ejercicio inmediatamente y llama al 112 (o acude a urgencias) si notas
 La mayoría de los adultos sanos pueden empezar a entrenar con cargas de forma progresiva. Cuestionarios como el PAR-Q+ ayudan a detectar quién debe consultar antes a un médico: personas con enfermedad cardiaca, tensión arterial alta, diabetes, problemas articulares importantes, dolor en el pecho, mareos, embarazo o que toman medicación de forma habitual.
 
 ## Volver a entrenar después de una lesión
-<!-- claves: volver, vuelta, después de una lesión, recuperado, alta, retomar -->
+<!-- claves: volver, vuelta, después de una lesión, recuperado, alta, retomar, rehabilitación, esguince, lesionado -->
 
 Vuelve a entrenar cuando el profesional que te atendió lo indique. Empieza con cargas claramente más bajas que antes de la lesión y súbelas poco a poco según las indicaciones recibidas. El dolor durante la vuelta es una señal para frenar, no para forzar.
 
