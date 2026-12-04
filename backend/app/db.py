@@ -25,12 +25,16 @@ NO_SCHEMA = "La base de datos no tiene el esquema de TrAIn: créala con `bash sc
 
 def create_pool(database_url: str) -> ConnectionPool:
     """The pool connects in the background, so the API starts even if the DB is down
-    (``/health`` then reports ``database: false`` and other endpoints answer 503)."""
+    (``/health`` then reports ``database: false`` and other endpoints answer 503).
+
+    Each connection is checked before it is lent: a hosted DB (Supabase, Neon) may close
+    idle connections, and a dead one is replaced instead of failing the request."""
     return ConnectionPool(
         database_url,
         min_size=1,
         max_size=10,
         timeout=5,
+        check=ConnectionPool.check_connection,
         kwargs={"row_factory": dict_row},
         open=False,
         name="train",
