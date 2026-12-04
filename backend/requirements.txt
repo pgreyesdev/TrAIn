@@ -2,6 +2,7 @@ fastapi>=0.115
 uvicorn[standard]>=0.30
 pydantic>=2.7
 psycopg[binary,pool]>=3.1
+psycopg-pool>=3.2  # ConnectionPool.check_connection (app/db.py)
 python-dotenv>=1.0
 # Simulator (layer 3 with train_datos/simulador/derivados.py)
 numpy>=1.26
