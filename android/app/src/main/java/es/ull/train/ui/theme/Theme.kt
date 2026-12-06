@@ -1,57 +1,115 @@
 package es.ull.train.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import es.ull.train.R
 
-private val Green = Color(0xFF1B5E52)
-private val GreenLight = Color(0xFF8BD5C3)
-
-private val LightColors = lightColorScheme(
-    primary = Green,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFA6F2DF),
-    onPrimaryContainer = Color(0xFF00201A),
-    secondary = Color(0xFF4A635C),
-    tertiary = Color(0xFF436278),
-)
-
-private val DarkColors = darkColorScheme(
-    primary = GreenLight,
-    onPrimary = Color(0xFF00382E),
-    primaryContainer = Color(0xFF005143),
-    onPrimaryContainer = Color(0xFFA6F2DF),
-    secondary = Color(0xFFB1CCC3),
-    tertiary = Color(0xFFABCBE4),
-)
-
-/** Colores fijos del estado del día, legibles en claro y oscuro. */
-object StatusColors {
-    val train = Color(0xFF2E7D32)
-    val light = Color(0xFFF9A825)
-    val rest = Color(0xFFC62828)
+/** Paleta de TrAIn: fondo grafito, acento lima y colores de estado. Siempre en oscuro. */
+object TrainColors {
+    val background = Color(0xFF0E1013)
+    val surface = Color(0xFF171A1F)
+    val surfaceHigh = Color(0xFF20242B)
+    val surfaceHighest = Color(0xFF2A2F37)
+    val outline = Color(0xFF353B45)
+    val text = Color(0xFFF2F4F7)
+    val textMuted = Color(0xFF9AA3AF)
+    val lime = Color(0xFFD4FF3A)
+    val onLime = Color(0xFF151A00)
+    val train = Color(0xFF3DDC84)
+    val light = Color(0xFFFFB547)
+    val rest = Color(0xFFFF5D6C)
+    val info = Color(0xFF6CB8FF)
 }
 
+private val Outfit = FontFamily(
+    Font(R.font.outfit_semibold, FontWeight.SemiBold),
+    Font(R.font.outfit_bold, FontWeight.Bold),
+)
+
+private val Inter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+)
+
+private fun display(size: Int, line: Int, weight: FontWeight = FontWeight.Bold) =
+    TextStyle(fontFamily = Outfit, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+
+private fun body(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
+    TextStyle(fontFamily = Inter, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+
+private val TrainTypography = Typography(
+    displayLarge = display(56, 60),
+    displayMedium = display(44, 48),
+    displaySmall = display(36, 40),
+    headlineLarge = display(32, 38),
+    headlineMedium = display(28, 34),
+    headlineSmall = display(24, 30),
+    titleLarge = display(20, 26, FontWeight.SemiBold),
+    titleMedium = body(16, 22, FontWeight.SemiBold),
+    titleSmall = body(14, 20, FontWeight.SemiBold),
+    bodyLarge = body(16, 24),
+    bodyMedium = body(14, 21),
+    bodySmall = body(12, 17),
+    labelLarge = body(14, 20, FontWeight.SemiBold),
+    labelMedium = body(12, 16, FontWeight.Medium),
+    labelSmall = body(11, 14, FontWeight.Medium),
+)
+
+private val TrainShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
+
+private val TrainScheme = darkColorScheme(
+    primary = TrainColors.lime,
+    onPrimary = TrainColors.onLime,
+    primaryContainer = Color(0xFF3A4510),
+    onPrimaryContainer = TrainColors.lime,
+    secondary = TrainColors.info,
+    onSecondary = Color(0xFF00213A),
+    tertiary = TrainColors.light,
+    background = TrainColors.background,
+    onBackground = TrainColors.text,
+    surface = TrainColors.background,
+    onSurface = TrainColors.text,
+    surfaceVariant = TrainColors.surfaceHigh,
+    onSurfaceVariant = TrainColors.textMuted,
+    surfaceContainerLowest = TrainColors.background,
+    surfaceContainerLow = TrainColors.surface,
+    surfaceContainer = TrainColors.surface,
+    surfaceContainerHigh = TrainColors.surfaceHigh,
+    surfaceContainerHighest = TrainColors.surfaceHighest,
+    outline = TrainColors.outline,
+    outlineVariant = Color(0xFF262B33),
+    error = TrainColors.rest,
+    onError = Color(0xFF2A0006),
+)
+
 @Composable
-fun TrainTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false,
-    content: @Composable () -> Unit,
-) {
-    val colors = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColors
-        else -> LightColors
+fun TrainTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = TrainScheme,
+        typography = TrainTypography,
+        shapes = TrainShapes,
+    ) {
+        // Texto claro por defecto también fuera de Surface/Scaffold.
+        CompositionLocalProvider(LocalContentColor provides TrainColors.text, content = content)
     }
-    MaterialTheme(colorScheme = colors, content = content)
 }

@@ -27,6 +27,16 @@ android/
         └── common/                  # estados de carga, errores y formato
 ```
 
+## Diseño
+
+Tema oscuro propio (`ui/theme/Theme.kt`): fondo grafito, acento lima y verde, ámbar y rojo para entrenar, suave y descansar. Tipografías Outfit (títulos) e Inter (texto), incluidas en `res/font` con licencia SIL Open Font License 1.1. Los componentes comunes (cabecera, tarjetas, píldoras y selector) están en `ui/common/Components.kt`.
+
+Capturas sin emulador (Robolectric + Roborazzi), con datos de ejemplo:
+
+```bash
+./gradlew testDebugUnitTest -Pscreenshots   # PNG en app/build/screenshots/
+```
+
 ## Backend al que apunta
 
 Por defecto, el backend desplegado en Fly.io: `https://train-backend-marbled-glade-3627.fly.dev/` (`trainApiUrl` en `gradle.properties`). Para usar el backend local desde el emulador:
@@ -43,7 +53,7 @@ Requiere JDK 17+ y el SDK de Android (plataforma 35). Android Studio lo instala 
 
 ```bash
 cd android
-./gradlew testDebugUnitTest      # pruebas del cliente de la API contra MockWebServer
+./gradlew testDebugUnitTest      # cliente de la API contra MockWebServer y render de las pantallas
 ./gradlew assembleDebug          # APK en app/build/outputs/apk/debug/app-debug.apk
 ```
 

@@ -36,10 +36,19 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
     buildFeatures {
         compose = true
         buildConfig = true
     }
+}
+
+tasks.withType<Test>().configureEach {
+    // ./gradlew testDebugUnitTest -Pscreenshots guarda las capturas en app/build/screenshots
+    systemProperty("roborazzi.test.record", project.hasProperty("screenshots").toString())
+    systemProperty("screenshots.dir", layout.buildDirectory.dir("screenshots").get().asFile.path)
 }
 
 dependencies {
@@ -59,8 +68,15 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Capturas de las pantallas sin emulador (Robolectric + Roborazzi)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi.core)
+    testImplementation(libs.roborazzi.compose)
 }

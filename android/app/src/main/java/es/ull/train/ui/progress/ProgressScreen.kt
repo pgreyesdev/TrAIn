@@ -1,6 +1,27 @@
 package es.ull.train.ui.progress
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import es.ull.train.ui.common.Pill
+import es.ull.train.ui.common.ScreenHeader
+import es.ull.train.ui.common.SectionLabel
+import es.ull.train.ui.common.TrainCard
+import es.ull.train.ui.common.shortDate
+import es.ull.train.ui.theme.TrainColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -97,103 +118,170 @@ fun ProgressScreen(repository: TrainRepository) {
     when (val ex = state.exercises) {
         Loadable.Loading -> LoadingBox()
         is Loadable.Failed -> ErrorBox(ex.message, onRetry = vm::loadExercises)
-        is Loadable.Ready -> Column(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Spacer(Modifier.size(4.dp))
-            ExercisePicker(ex.data, state.selected, vm::select)
-            when (val p = state.progress) {
-                null -> Unit
-                Loadable.Loading -> LoadingBox()
-                is Loadable.Failed -> ErrorBox(p.message, onRetry = { state.selected?.let(vm::select) })
-                is Loadable.Ready -> ProgressContent(p.data)
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ExercisePicker(exercises: List<Exercise>, selected: Exercise?, onSelect: (Exercise) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            value = selected?.name ?: "",
-            onValueChange = {},
-            readOnly = true,
-            label = { Text("Ejercicio") },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            exercises.forEach { e ->
-                DropdownMenuItem(text = { Text(e.name) }, onClick = { onSelect(e); expanded = false })
-            }
-        }
+        is Loadable.Ready -> ProgressContent(ex.data, state.selected, state.progress, vm::select)
     }
 }
 
 @Composable
-private fun ProgressContent(progress: Progress) {
+fun ProgressContent(
+    exercises: List<Exercise>,
+    selected: Exercise?,
+    progress: Loadable<Progress>?,
+    onSelect: (Exercise) -> Unit,
+) {
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            ScreenHeader(
+                eyebrow = "Tu evolución",
+                title = "Progreso",
+                subtitle = "Fuerza estimada por ejercicio en tus últimas sesiones.",
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
+        item {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(exercises, key = { it.id }) { e ->
+                    val on = e.id == selected?.id
+                    Text(
+                        e.name,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (on) TrainColors.onLime else TrainColors.text,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (on) TrainColors.lime else TrainColors.surfaceHigh)
+                            .clickable { onSelect(e) }
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                    )
+                }
+            }
+        }
+        when (progress) {
+            null -> Unit
+            Loadable.Loading -> item { Box(Modifier.fillMaxWidth().height(240.dp)) { LoadingBox() } }
+            is Loadable.Failed -> item {
+                Box(Modifier.fillMaxWidth().height(240.dp)) {
+                    ErrorBox(progress.message, onRetry = { selected?.let(onSelect) })
+                }
+            }
+            is Loadable.Ready -> progressItems(progress.data)
+        }
+        item { Spacer(Modifier.size(24.dp)) }
+    }
+}
+
+private fun LazyListScope.progressItems(progress: Progress) {
     // e1RM cuando existe; si no (p. ej. ejercicios por tiempo), la carga top.
     val useE1rm = progress.points.any { it.e1rm != null }
-    val values = progress.points.mapNotNull { if (useE1rm) it.e1rm else it.topLoadKg }
+    val points = progress.points.filter { (if (useE1rm) it.e1rm else it.topLoadKg) != null }
+    val values = points.map { (if (useE1rm) it.e1rm else it.topLoadKg)!! }
     if (values.isEmpty()) {
-        Text("Todavía no hay sesiones con este ejercicio.", style = MaterialTheme.typography.bodyMedium)
+        item {
+            Text(
+                "Todavía no hay sesiones con este ejercicio.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
         return
     }
-    Text(
-        if (useE1rm) "1RM estimado (kg)" else "Carga top (kg)",
-        style = MaterialTheme.typography.titleMedium,
-    )
-    Card(Modifier.fillMaxWidth()) {
-        LineChart(values, Modifier.fillMaxWidth().height(180.dp).padding(16.dp))
-    }
-    val first = values.first()
-    val last = values.last()
-    Text(
-        "De ${formatKg(first)} a ${formatKg(last)} kg en ${values.size} sesiones",
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        items(progress.points.reversed(), key = { it.sessionId }) { pt ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                Text(formatDate(pt.date), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+    item {
+        val last = values.last()
+        val delta = last - values.first()
+        TrainCard(modifier = Modifier.padding(horizontal = 20.dp), padding = 18.dp) {
+            Text(
+                if (useE1rm) "1RM ESTIMADO" else "CARGA TOP",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(formatKg(last), style = MaterialTheme.typography.displayMedium)
                 Text(
-                    buildString {
-                        pt.topLoadKg?.let { append("${formatKg(it)} kg") }
-                        pt.topReps?.let { append(" × $it") }
-                        pt.topRpe?.let { append(" @ ${formatKg(it)}") }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
+                    " kg",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+                Spacer(Modifier.weight(1f))
+                val color = if (delta >= 0) TrainColors.train else TrainColors.light
+                Pill(
+                    (if (delta >= 0) "▲ " else "▼ ") + formatKg(kotlin.math.abs(delta)) + " kg",
+                    color,
+                    Modifier.padding(bottom = 10.dp),
                 )
             }
+            Text(
+                "Desde el ${shortDate(points.first().date)} · ${values.size} sesiones",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.size(16.dp))
+            LineChart(values, Modifier.fillMaxWidth().height(170.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                Text(shortDate(points.first().date), style = MaterialTheme.typography.labelSmall, color = TrainColors.textMuted)
+                Spacer(Modifier.weight(1f))
+                Text(shortDate(points.last().date), style = MaterialTheme.typography.labelSmall, color = TrainColors.textMuted)
+            }
+        }
+    }
+    item { SectionLabel("Sesiones", Modifier.padding(horizontal = 20.dp)) }
+    items(progress.points.reversed().take(12), key = { it.sessionId }) { pt ->
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(shortDate(pt.date), Modifier.width(64.dp), style = MaterialTheme.typography.bodyMedium, color = TrainColors.textMuted)
+            Text(
+                buildString {
+                    pt.topLoadKg?.let { append("${formatKg(it)} kg") }
+                    pt.topReps?.let { append(" × $it") }
+                },
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            pt.topRpe?.let { Pill("RPE ${formatKg(it)}", TrainColors.info) }
         }
     }
 }
 
-/** Gráfica de línea mínima con Canvas; la definitiva (ejes, fechas) llega en la T18. */
+/** Línea con relleno degradado y guías horizontales. */
 @Composable
 private fun LineChart(values: List<Double>, modifier: Modifier = Modifier) {
-    val color = MaterialTheme.colorScheme.primary
-    val grid = MaterialTheme.colorScheme.outlineVariant
+    val color = TrainColors.lime
+    val grid = TrainColors.outline.copy(alpha = 0.6f)
     Canvas(modifier) {
         val min = values.min()
         val max = values.max()
-        val span = (max - min).takeIf { it > 0 } ?: 1.0
+        val pad = ((max - min) * 0.15).takeIf { it > 0 } ?: 1.0
+        val lo = min - pad
+        val span = (max + pad) - lo
         fun point(i: Int, v: Double) = Offset(
             x = if (values.size == 1) size.width / 2 else size.width * i / (values.size - 1),
-            y = (size.height * (1 - (v - min) / span)).toFloat(),
+            y = (size.height * (1 - (v - lo) / span)).toFloat(),
         )
-        drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 2f)
-        drawLine(grid, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1f)
-        val path = Path()
+        for (k in 0..3) {
+            val y = size.height * k / 3
+            drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
+        }
+        val line = Path()
         values.forEachIndexed { i, v ->
             val p = point(i, v)
-            if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+            if (i == 0) line.moveTo(p.x, p.y) else line.lineTo(p.x, p.y)
         }
-        drawPath(path, color, style = Stroke(width = 5f))
-        values.forEachIndexed { i, v -> drawCircle(color, radius = 6f, center = point(i, v)) }
+        val area = Path().apply {
+            addPath(line)
+            lineTo(point(values.lastIndex, values.last()).x, size.height)
+            lineTo(point(0, values.first()).x, size.height)
+            close()
+        }
+        drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), Color.Transparent)))
+        drawPath(line, color, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        val last = point(values.lastIndex, values.last())
+        drawCircle(color.copy(alpha = 0.25f), radius = 10.dp.toPx(), center = last)
+        drawCircle(color, radius = 5.dp.toPx(), center = last)
     }
 }
