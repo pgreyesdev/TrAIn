@@ -1,0 +1,252 @@
+package es.ull.train.data
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/*
+ * Modelos del contrato de la API (docs/api.md, backend/app/schemas.py).
+ * Campos en snake_case con @SerialName; valores enumerados en español.
+ * Fechas como String ISO 8601 (YYYY-MM-DD) para no depender de librerías de fechas.
+ */
+
+@Serializable
+enum class DayStatus {
+    @SerialName("entrenar") TRAIN,
+    @SerialName("suave") LIGHT,
+    @SerialName("descansar") REST,
+}
+
+@Serializable
+enum class ChatRole {
+    @SerialName("user") USER,
+    @SerialName("assistant") ASSISTANT,
+}
+
+@Serializable
+enum class ChatStatus {
+    @SerialName("ok") OK,
+    @SerialName("no_api_key") NO_API_KEY,
+    @SerialName("limit_reached") LIMIT_REACHED,
+    @SerialName("error") ERROR,
+}
+
+@Serializable
+data class Health(
+    val status: String,
+    @SerialName("api_version") val apiVersion: String,
+    val database: Boolean,
+    @SerialName("models_loaded") val modelsLoaded: Boolean,
+    @SerialName("model_version") val modelVersion: String? = null,
+    @SerialName("llm_configured") val llmConfigured: Boolean,
+)
+
+@Serializable
+data class MuscleGroup(val id: Int, val name: String)
+
+@Serializable
+data class Exercise(
+    val id: Int,
+    val name: String,
+    @SerialName("name_en") val nameEn: String? = null,
+    @SerialName("muscle_group") val muscleGroup: MuscleGroup,
+    val pattern: String,
+    val mechanics: String,
+    val equipment: String,
+    @SerialName("load_type") val loadType: String,
+    val laterality: String,
+    @SerialName("increment_kg") val incrementKg: Double,
+    @SerialName("reps_min") val repsMin: Int? = null,
+    @SerialName("reps_max") val repsMax: Int? = null,
+    @SerialName("lower_body") val lowerBody: Boolean,
+    @SerialName("in_load_model") val inLoadModel: Boolean,
+)
+
+@Serializable
+data class User(
+    val id: Long,
+    val sex: String? = null,
+    @SerialName("birth_date") val birthDate: String? = null,
+    @SerialName("height_cm") val heightCm: Double? = null,
+    @SerialName("weight_kg") val weightKg: Double? = null,
+    val level: String,
+    val goal: String,
+    @SerialName("days_per_week") val daysPerWeek: Int? = null,
+    @SerialName("signup_date") val signupDate: String,
+    val synthetic: Boolean,
+)
+
+@Serializable
+data class ProgramExercise(
+    val order: Int,
+    @SerialName("exercise_id") val exerciseId: Int,
+    @SerialName("exercise_name") val exerciseName: String,
+    @SerialName("load_type") val loadType: String,
+    @SerialName("target_sets") val targetSets: Int,
+    @SerialName("target_reps") val targetReps: Int? = null,
+    @SerialName("target_rpe") val targetRpe: Double? = null,
+)
+
+@Serializable
+data class ProgramDay(val day: Int, val exercises: List<ProgramExercise>)
+
+@Serializable
+data class Program(
+    val id: Long,
+    @SerialName("user_id") val userId: Long,
+    val split: String,
+    @SerialName("start_date") val startDate: String,
+    val days: List<ProgramDay>,
+    @SerialName("next_day") val nextDay: Int,
+) {
+    val today: ProgramDay? get() = days.firstOrNull { it.day == nextDay }
+}
+
+/** Cuestionario corto previo al entrenamiento. Todas las respuestas son opcionales. */
+@Serializable
+data class Questionnaire(
+    val sleep: Int? = null,
+    val body: Int? = null,
+    val energy: Int? = null,
+    @SerialName("extra_activity") val extraActivity: Int? = null,
+    val pain: Boolean? = null,
+    @SerialName("pain_zone_id") val painZoneId: Int? = null,
+)
+
+@Serializable
+data class SetIn(
+    @SerialName("exercise_id") val exerciseId: Int,
+    @SerialName("exercise_order") val exerciseOrder: Int,
+    @SerialName("set_number") val setNumber: Int,
+    val type: String = "efectiva",
+    @SerialName("target_reps") val targetReps: Int? = null,
+    val reps: Int? = null,
+    @SerialName("load_kg") val loadKg: Double? = null,
+    @SerialName("added_kg") val addedKg: Double? = null,
+    @SerialName("assistance_kg") val assistanceKg: Double? = null,
+    @SerialName("duration_s") val durationS: Int? = null,
+    @SerialName("distance_m") val distanceM: Double? = null,
+    val rpe: Double? = null,
+    val completed: Boolean = true,
+)
+
+@Serializable
+data class SetOut(
+    val id: Long,
+    @SerialName("exercise_id") val exerciseId: Int,
+    @SerialName("exercise_order") val exerciseOrder: Int,
+    @SerialName("set_number") val setNumber: Int,
+    val type: String,
+    @SerialName("target_reps") val targetReps: Int? = null,
+    val reps: Int? = null,
+    @SerialName("load_kg") val loadKg: Double? = null,
+    @SerialName("added_kg") val addedKg: Double? = null,
+    @SerialName("assistance_kg") val assistanceKg: Double? = null,
+    @SerialName("duration_s") val durationS: Int? = null,
+    @SerialName("distance_m") val distanceM: Double? = null,
+    val rpe: Double? = null,
+    val completed: Boolean,
+)
+
+@Serializable
+data class SessionCreate(
+    @SerialName("user_id") val userId: Long,
+    @SerialName("program_id") val programId: Long? = null,
+    @SerialName("program_day") val programDay: Int? = null,
+    val date: String,
+    @SerialName("start_time") val startTime: String? = null,
+    @SerialName("duration_min") val durationMin: Int? = null,
+    val questionnaire: Questionnaire? = null,
+    @SerialName("session_hardness") val sessionHardness: Int? = null,
+    val notes: String? = null,
+    val sets: List<SetIn>,
+)
+
+@Serializable
+data class Session(
+    val id: Long,
+    @SerialName("user_id") val userId: Long,
+    @SerialName("program_id") val programId: Long? = null,
+    @SerialName("program_day") val programDay: Int? = null,
+    val date: String,
+    @SerialName("start_time") val startTime: String? = null,
+    @SerialName("duration_min") val durationMin: Int? = null,
+    val questionnaire: Questionnaire? = null,
+    @SerialName("session_hardness") val sessionHardness: Int? = null,
+    val notes: String? = null,
+    val sets: List<SetOut>,
+)
+
+@Serializable
+data class StatusProbabilities(val entrenar: Double, val suave: Double, val descansar: Double)
+
+@Serializable
+data class LoadRecommendation(
+    @SerialName("exercise_id") val exerciseId: Int,
+    @SerialName("exercise_name") val exerciseName: String,
+    @SerialName("load_type") val loadType: String,
+    @SerialName("target_sets") val targetSets: Int,
+    @SerialName("target_reps") val targetReps: Int? = null,
+    @SerialName("target_rpe") val targetRpe: Double? = null,
+    @SerialName("last_date") val lastDate: String? = null,
+    @SerialName("last_load_kg") val lastLoadKg: Double? = null,
+    @SerialName("change_kg") val changeKg: Double? = null,
+    @SerialName("suggested_load_kg") val suggestedLoadKg: Double? = null,
+    val capped: Boolean,
+)
+
+@Serializable
+data class Recommendation(
+    @SerialName("user_id") val userId: Long,
+    val date: String,
+    @SerialName("program_day") val programDay: Int? = null,
+    val status: DayStatus,
+    @SerialName("status_probabilities") val statusProbabilities: StatusProbabilities,
+    val fatigue: Double,
+    val loads: List<LoadRecommendation>,
+    val explanation: String,
+    @SerialName("questionnaire_used") val questionnaireUsed: Boolean,
+    @SerialName("model_version") val modelVersion: String,
+    @SerialName("generated_at") val generatedAt: String,
+)
+
+@Serializable
+data class ProgressPoint(
+    val date: String,
+    @SerialName("session_id") val sessionId: Long,
+    val e1rm: Double? = null,
+    @SerialName("top_load_kg") val topLoadKg: Double? = null,
+    @SerialName("top_reps") val topReps: Int? = null,
+    @SerialName("top_rpe") val topRpe: Double? = null,
+    @SerialName("volume_kg") val volumeKg: Double? = null,
+    @SerialName("working_sets") val workingSets: Int? = null,
+)
+
+@Serializable
+data class Progress(
+    @SerialName("user_id") val userId: Long,
+    @SerialName("exercise_id") val exerciseId: Int,
+    @SerialName("exercise_name") val exerciseName: String,
+    val points: List<ProgressPoint>,
+)
+
+@Serializable
+data class ChatMessage(val role: ChatRole, val content: String)
+
+@Serializable
+data class ChatRequest(
+    @SerialName("user_id") val userId: Long,
+    val message: String,
+    val history: List<ChatMessage> = emptyList(),
+)
+
+@Serializable
+data class ChatResponse(
+    val status: ChatStatus,
+    val reply: String,
+    @SerialName("tools_used") val toolsUsed: List<String> = emptyList(),
+    @SerialName("messages_left_today") val messagesLeftToday: Int,
+)
+
+/** Cuerpo de los errores 4xx/5xx (salvo 422, cuyo `detail` es una lista). */
+@Serializable
+data class ErrorResponse(val detail: String)
