@@ -1,6 +1,6 @@
 # Contrato de la API app ↔ backend (T03)
 
-Versión **1.0.0** · 17/11/2026 · Pablo (+ Sergio para revisar)
+Versión **1.1.0** · 06/12/2026 · Pablo (+ Sergio para revisar). 1.1.0 añade `GET /users` y `DELETE /sessions/{session_id}` (T17).
 
 Este documento fija cómo se hablan la app Android y el backend para que ambos se desarrollen en paralelo (T13–T14 en el backend, T16–T18 y T21 en la app).
 
@@ -25,7 +25,7 @@ Si este documento y `schemas.py` no coinciden, manda `schemas.py`, y hay que cor
 - **RPE** de 6 a 10 en pasos de 0,5. El backend rechaza otros valores con 422.
 - **Nulos:** en las respuestas todos los campos aparecen siempre; `null` significa "sin dato". En las peticiones, los campos opcionales se pueden omitir.
 - **Campos desconocidos:** el backend rechaza con 422 los campos que no están en el contrato (evita erratas silenciosas). La app debe configurar `ignoreUnknownKeys = true` al leer, para tolerar campos nuevos.
-- **Usuario de demo:** sin login en el MVP. La app usa un `user_id` fijo (`DEMO_USER_ID = 1`, configurable en `BuildConfig`).
+- **Usuario:** sin login en el MVP. La app pide elegir un usuario (`GET /users`) o crear uno (`POST /users`) y recuerda el `user_id` en el móvil. Un login futuro sustituiría esa elección sin cambiar el resto de rutas.
 - **Documentación interactiva:** `/docs` (Swagger) y `/openapi.json`.
 
 ## 2. Errores
@@ -47,11 +47,13 @@ Si este documento y `schemas.py` no coinciden, manda `schemas.py`, y hay que cor
 | GET | `/health` | arranque | Sergio |
 | GET | `/catalog/exercises` | Registrar, Progreso | Sergio |
 | GET | `/catalog/muscle-groups` | cuestionario (zona de dolor) | Sergio |
-| POST | `/users` | alta (fuera del flujo de demo) | Sergio |
+| GET | `/users` | elegir usuario | Pablo |
+| POST | `/users` | crear perfil | Sergio |
 | GET | `/users/{user_id}` | Hoy | Sergio |
 | GET | `/users/{user_id}/program` | Registrar | Sergio |
 | POST | `/sessions` | Registrar | Sergio |
 | GET | `/users/{user_id}/sessions` | historial, agente | Sergio |
+| DELETE | `/sessions/{session_id}?user_id=` | Registrar (deshacer) | Pablo |
 | GET | `/users/{user_id}/recommendations` | Hoy | Sergio + Adrián |
 | GET | `/users/{user_id}/progress` | Progreso | Sergio |
 | POST | `/chat` | Chat | Pablo |
@@ -139,6 +141,13 @@ Añadidos respecto a la lista mínima de `CLAUDE.md`: `/health`, `/catalog/muscl
 ```
 
 `weight_kg` es la última medida corporal.
+
+`GET /users?limit=200&offset=0` → lista por `id` para el selector de usuario de la app (`limit` de 1 a 500):
+
+```json
+[{"id": 1, "level": "intermedio", "goal": "hipertrofia", "days_per_week": 5, "signup_date": "2023-09-14",
+  "synthetic": true, "session_count": 231, "last_session_date": "2024-09-12"}]
+```
 
 ### 3.4 `GET /users/{user_id}/program`
 
@@ -235,6 +244,8 @@ Series:
 - Campos de carga según `load_type` del ejercicio (§3.2).
 
 La respuesta es la misma sesión con `id` y un `id` en cada serie. Tras guardar, el backend recalcula `rendimiento_ejercicio` y `estado_diario` con `simulador/derivados.py` (no hace falta otra llamada).
+
+`DELETE /sessions/{session_id}?user_id=1` → **204** sin cuerpo. Borra una sesión anotada por error con sus series y su `rendimiento_ejercicio`, y rehace el `estado_diario` del usuario en la misma transacción. 404 si la sesión no existe o es de otro usuario (`user_id` es obligatorio).
 
 `GET /users/{user_id}/sessions?from=2026-11-01&to=2026-11-30&limit=20` → lista de sesiones como la respuesta anterior, de la más reciente a la más antigua. `from`, `to` opcionales; `limit` de 1 a 200 (20 por defecto).
 
@@ -383,10 +394,13 @@ En todos los casos `reply` es un texto en español que la app enseña tal cual (
 2. Cuestionario en la app.
 3. `GET /users/{id}/recommendations?...` con las respuestas → estado, fatiga y carga sugerida por ejercicio.
 
+**Inicio**: sin usuario guardado, `GET /users` para elegir uno o `POST /users` para crear un perfil.
+
 **Registrar**
 1. Ejercicios del día desde `program.days[next_day]` (o desde la recomendación, que ya trae las cargas sugeridas para rellenar las series).
 2. La app guarda las series en local mientras se entrena.
 3. Al terminar, dureza de la sesión y `POST /sessions` con el cuestionario de ese día.
+4. Para deshacer, `DELETE /sessions/{id}?user_id=`.
 
 **Progreso**: `GET /catalog/exercises` para el selector y `GET /users/{id}/progress?exercise_id=...`.
 

@@ -25,24 +25,31 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import es.ull.train.ui.theme.TrainColors
 
-/** Cabecera de pantalla: antetítulo en lima, título grande y subtítulo opcional. */
+/**
+ * Cabecera de pantalla: antetítulo en lima, título grande y subtítulo opcional. Arriba a la
+ * derecha, el botón del perfil si hay usuario activo ([LocalProfileAction]).
+ */
 @Composable
 fun ScreenHeader(eyebrow: String, title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp)) {
-        Text(
-            eyebrow.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = TrainColors.lime,
-        )
-        Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 4.dp))
-        if (subtitle != null) {
+    val profile = LocalProfileAction.current
+    Row(modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp)) {
+        Column(Modifier.weight(1f)) {
             Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
+                eyebrow.uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                color = TrainColors.lime,
             )
+            Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 4.dp))
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
+        if (profile != null) ProfileButton(profile, Modifier.padding(start = 12.dp))
     }
 }
 

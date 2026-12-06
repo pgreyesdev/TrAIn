@@ -21,7 +21,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-API_VERSION = "1.0.0"
+API_VERSION = "1.1.0"
 
 # ---------------------------------------------------------------------------
 # Enumerations (values match the CHECK constraints of schema_postgres.sql)
@@ -195,6 +195,19 @@ class User(ApiModel):
     days_per_week: int | None
     signup_date: dt.date
     synthetic: bool = Field(description="Created by the simulator")
+
+
+class UserSummary(ApiModel):
+    """One row of ``GET /users``: enough to pick a user in the app."""
+
+    id: int = Field(examples=[1])
+    level: Level
+    goal: Goal
+    days_per_week: int | None
+    signup_date: dt.date
+    synthetic: bool
+    session_count: int = Field(ge=0, examples=[152])
+    last_session_date: dt.date | None = Field(description="null if the user has no sessions")
 
 
 # ---------------------------------------------------------------------------

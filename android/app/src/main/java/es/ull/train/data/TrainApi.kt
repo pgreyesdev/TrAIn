@@ -1,6 +1,8 @@
 package es.ull.train.data
 
+import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
@@ -17,6 +19,12 @@ interface TrainApi {
     @GET("catalog/muscle-groups")
     suspend fun muscleGroups(): List<MuscleGroup>
 
+    @GET("users")
+    suspend fun users(@Query("limit") limit: Int? = null, @Query("offset") offset: Int? = null): List<UserSummary>
+
+    @POST("users")
+    suspend fun createUser(@Body user: UserCreate): User
+
     @GET("users/{userId}")
     suspend fun user(@Path("userId") userId: Long): User
 
@@ -25,6 +33,10 @@ interface TrainApi {
 
     @POST("sessions")
     suspend fun createSession(@Body session: SessionCreate): Session
+
+    /** 204 sin cuerpo. */
+    @DELETE("sessions/{sessionId}")
+    suspend fun deleteSession(@Path("sessionId") sessionId: Long, @Query("user_id") userId: Long): Response<Unit>
 
     @GET("users/{userId}/sessions")
     suspend fun sessions(

@@ -1,7 +1,7 @@
 from typing import Annotated
 
 import psycopg
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from app import repo
 from app import schemas as s
@@ -10,6 +10,17 @@ from app.db import get_conn
 router = APIRouter(prefix="/users", tags=["users"])
 Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 NOT_FOUND = {404: {"model": s.ErrorResponse, "description": "Not found"}}
+
+
+@router.get("", response_model=list[s.UserSummary])
+def list_users(
+    conn: Conn,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[s.UserSummary]:
+    """Users by id with their number of sessions, for the user picker of the app (no login in
+    the MVP: a future login would return only the signed-in user)."""
+    return repo.list_users(conn, limit, offset)
 
 
 @router.post("", response_model=s.User, status_code=status.HTTP_201_CREATED)
