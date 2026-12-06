@@ -75,6 +75,30 @@ data class User(
     val synthetic: Boolean,
 )
 
+/** Fila de `GET /users`: lo justo para elegir usuario. */
+@Serializable
+data class UserSummary(
+    val id: Long,
+    val level: String,
+    val goal: String,
+    @SerialName("days_per_week") val daysPerWeek: Int? = null,
+    @SerialName("signup_date") val signupDate: String,
+    val synthetic: Boolean,
+    @SerialName("session_count") val sessionCount: Int,
+    @SerialName("last_session_date") val lastSessionDate: String? = null,
+)
+
+@Serializable
+data class UserCreate(
+    val sex: String? = null,
+    @SerialName("birth_date") val birthDate: String? = null,
+    @SerialName("height_cm") val heightCm: Double? = null,
+    @SerialName("weight_kg") val weightKg: Double,
+    val level: String,
+    val goal: String,
+    @SerialName("days_per_week") val daysPerWeek: Int,
+)
+
 @Serializable
 data class ProgramExercise(
     val order: Int,

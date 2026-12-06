@@ -6,7 +6,6 @@ plugins {
 }
 
 val apiUrl = (findProperty("trainApiUrl") as String?) ?: "http://10.0.2.2:8000/"
-val demoUserId = (findProperty("trainDemoUserId") as String?) ?: "1"
 
 android {
     namespace = "es.ull.train"
@@ -20,7 +19,6 @@ android {
         versionName = "0.1.0"
 
         buildConfigField("String", "API_BASE_URL", "\"${apiUrl.trimEnd('/')}/\"")
-        buildConfigField("long", "DEMO_USER_ID", "${demoUserId}L")
     }
 
     buildTypes {

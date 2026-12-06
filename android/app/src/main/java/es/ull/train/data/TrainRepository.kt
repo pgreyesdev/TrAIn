@@ -1,24 +1,53 @@
 package es.ull.train.data
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 import java.io.IOException
 
-/** Punto único de acceso a la API para los ViewModel. Convierte errores en textos en español. */
-class TrainRepository(private val api: TrainApi, val userId: Long) {
+/**
+ * Punto único de acceso a la API para los ViewModel de un usuario. Convierte errores en textos
+ * en español. Hay una instancia por usuario elegido (ver [UserSession]); guarda además el estado
+ * del día que comparten Hoy y Registrar: el cuestionario, la última recomendación y el
+ * entrenamiento en curso.
+ */
+class TrainRepository(
+    private val api: TrainApi,
+    val userId: Long,
+    private val store: KeyValueStore = InMemoryStore(),
+) {
 
     private var exercisesCache: List<Exercise>? = null
 
-    suspend fun health() = call { api.health() }
+    /** Cuestionario de hoy: se responde en Hoy o en Registrar y se envía con la sesión. */
+    private val _questionnaire = MutableStateFlow(Questionnaire())
+    val questionnaire: StateFlow<Questionnaire> = _questionnaire.asStateFlow()
 
-    suspend fun program() = call { api.program(userId) }
+    /** Última recomendación pedida (rellena las cargas al empezar a entrenar). */
+    private val _lastRecommendation = MutableStateFlow<Recommendation?>(null)
+    val lastRecommendation: StateFlow<Recommendation?> = _lastRecommendation.asStateFlow()
+
+    /** Sube cada vez que se guarda o se borra una sesión: Hoy y Progreso se recargan. */
+    private val _dataVersion = MutableStateFlow(0)
+    val dataVersion: StateFlow<Int> = _dataVersion.asStateFlow()
+
+    fun updateQuestionnaire(transform: (Questionnaire) -> Questionnaire) = _questionnaire.update(transform)
+
+    suspend fun health() = apiCall { api.health() }
+
+    suspend fun user() = apiCall { api.user(userId) }
+
+    suspend fun program() = apiCall { api.program(userId) }
 
     suspend fun exercises(): Result<List<Exercise>> {
         exercisesCache?.let { return Result.success(it) }
-        return call { api.exercises() }.onSuccess { exercisesCache = it }
+        return apiCall { api.exercises() }.onSuccess { exercisesCache = it }
     }
 
-    suspend fun recommendation(q: Questionnaire) = call {
+    suspend fun recommendation(q: Questionnaire = questionnaire.value) = apiCall {
         api.recommendations(
             userId = userId,
             sleep = q.sleep,
@@ -28,38 +57,69 @@ class TrainRepository(private val api: TrainApi, val userId: Long) {
             pain = q.pain,
             painZoneId = q.painZoneId,
         )
+    }.onSuccess { _lastRecommendation.value = it }
+
+    suspend fun progress(exerciseId: Int) = apiCall { api.progress(userId, exerciseId) }
+
+    suspend fun recentSessions(limit: Int = 10) = apiCall { api.sessions(userId, limit = limit) }
+
+    suspend fun saveSession(session: SessionCreate) = apiCall { api.createSession(session) }.onSuccess {
+        clearDraft()
+        _lastRecommendation.value = null
+        _dataVersion.update { it + 1 }
     }
 
-    suspend fun progress(exerciseId: Int) = call { api.progress(userId, exerciseId) }
+    suspend fun deleteSession(sessionId: Long) = apiCall {
+        val response = api.deleteSession(sessionId, userId)
+        if (!response.isSuccessful) throw HttpException(response)
+    }.onSuccess { _dataVersion.update { it + 1 } }
 
-    suspend fun recentSessions(limit: Int = 10) = call { api.sessions(userId, limit = limit) }
-
-    suspend fun chat(message: String, history: List<ChatMessage>) = call {
+    suspend fun chat(message: String, history: List<ChatMessage>) = apiCall {
         api.chat(ChatRequest(userId = userId, message = message, history = history.takeLast(20)))
     }
 
-    private suspend fun <T> call(block: suspend () -> T): Result<T> = try {
-        Result.success(block())
-    } catch (e: HttpException) {
-        Result.failure(ApiError(httpMessage(e)))
-    } catch (e: IOException) {
-        Result.failure(ApiError("No se puede conectar con el servidor. Revisa la conexión."))
-    } catch (e: SerializationException) {
-        Result.failure(ApiError("Respuesta inesperada del servidor."))
+    // --- Entrenamiento en curso (se guarda en el móvil por si se cierra la app) ---
+
+    private val draftKey = "draft_$userId"
+
+    fun loadDraft(): WorkoutDraft? = store.get(draftKey)?.let {
+        runCatching { ApiClient.json.decodeFromString(WorkoutDraft.serializer(), it) }.getOrNull()
     }
 
-    private fun httpMessage(e: HttpException): String {
-        val body = e.response()?.errorBody()?.string()
-        val detail = body?.let {
-            runCatching { ApiClient.json.decodeFromString(ErrorResponse.serializer(), it).detail }.getOrNull()
-        }
-        return detail ?: when (e.code()) {
-            404 -> "No encontrado."
-            422 -> "Datos no válidos."
-            503 -> "El servidor no está disponible ahora."
-            else -> "Error del servidor (${e.code()})."
-        }
-    }
+    fun saveDraft(draft: WorkoutDraft) =
+        store.put(draftKey, ApiClient.json.encodeToString(WorkoutDraft.serializer(), draft))
+
+    fun clearDraft() = store.put(draftKey, null)
+}
+
+/** Llamadas que no dependen del usuario: elegir uno existente o darse de alta. */
+class UsersRepository(private val api: TrainApi) {
+    suspend fun users() = apiCall { api.users(limit = 500) }
+
+    suspend fun createUser(user: UserCreate) = apiCall { api.createUser(user) }
 }
 
 class ApiError(message: String) : Exception(message)
+
+internal suspend fun <T> apiCall(block: suspend () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: HttpException) {
+    Result.failure(ApiError(httpMessage(e)))
+} catch (e: IOException) {
+    Result.failure(ApiError("No se puede conectar con el servidor. Revisa la conexión."))
+} catch (e: SerializationException) {
+    Result.failure(ApiError("Respuesta inesperada del servidor."))
+}
+
+private fun httpMessage(e: HttpException): String {
+    val body = e.response()?.errorBody()?.string()
+    val detail = body?.let {
+        runCatching { ApiClient.json.decodeFromString(ErrorResponse.serializer(), it).detail }.getOrNull()
+    }
+    return detail ?: when (e.code()) {
+        404 -> "No encontrado."
+        422 -> "Datos no válidos."
+        503 -> "El servidor no está disponible ahora."
+        else -> "Error del servidor (${e.code()})."
+    }
+}
