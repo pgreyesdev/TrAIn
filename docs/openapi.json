@@ -4,7 +4,7 @@
     "title": "TrAIn API",
     "summary": "Contrato entre la app Android y el backend de TrAIn (T03).",
     "description": "Servidor simulado: datos en memoria y recomendaciones fijas. Ver docs/api.md.",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "paths": {
     "/health": {
@@ -79,6 +79,64 @@
       }
     },
     "/users": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "List Users",
+        "operationId": "list_users_users_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserSummary"
+                  },
+                  "title": "Response List Users Users Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "users"
@@ -86,14 +144,14 @@
         "summary": "Create User",
         "operationId": "create_user_users_post",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UserCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -250,6 +308,62 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{session_id}": {
+      "delete": {
+        "tags": [
+          "sessions"
+        ],
+        "summary": "Delete Session",
+        "operationId": "delete_session_sessions__session_id__delete",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "Owner of the session; another user's session is a 404",
+              "title": "User Id"
+            },
+            "description": "Owner of the session; another user's session is a 404"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "404": {
             "description": "Not found",
@@ -1021,7 +1135,7 @@
             "type": "string",
             "title": "Api Version",
             "examples": [
-              "1.0.0"
+              "1.1.0"
             ]
           },
           "database": {
@@ -2533,6 +2647,78 @@
           "days_per_week"
         ],
         "title": "UserCreate"
+      },
+      "UserSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "examples": [
+              1
+            ]
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/Goal"
+          },
+          "days_per_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Per Week"
+          },
+          "signup_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Signup Date"
+          },
+          "synthetic": {
+            "type": "boolean",
+            "title": "Synthetic"
+          },
+          "session_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Session Count",
+            "examples": [
+              152
+            ]
+          },
+          "last_session_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Session Date",
+            "description": "null if the user has no sessions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "level",
+          "goal",
+          "days_per_week",
+          "signup_date",
+          "synthetic",
+          "session_count",
+          "last_session_date"
+        ],
+        "title": "UserSummary",
+        "description": "One row of ``GET /users``: enough to pick a user in the app."
       },
       "ValidationError": {
         "properties": {

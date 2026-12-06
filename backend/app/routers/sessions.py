@@ -2,7 +2,7 @@ import datetime as dt
 from typing import Annotated
 
 import psycopg
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from app import derived, repo
 from app import schemas as s
@@ -36,3 +36,21 @@ def list_sessions(
 ) -> list[s.Session]:
     repo.require_user(conn, user_id)
     return repo.list_sessions(conn, user_id, date_from, date_to, limit)
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses={404: RESPONSES[404]},
+)
+def delete_session(
+    session_id: int,
+    user_id: Annotated[int, Query(description="Owner of the session; another user's session is a 404")],
+    conn: Conn,
+) -> Response:
+    """Deletes a session logged by mistake (its sets and `rendimiento_ejercicio` rows go with it)
+    and rebuilds the user's `estado_diario`, all in one transaction."""
+    repo.delete_session(conn, user_id, session_id)
+    derived.update_daily_state(conn, user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
