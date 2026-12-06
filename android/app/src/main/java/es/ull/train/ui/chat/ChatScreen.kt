@@ -1,6 +1,22 @@
 package es.ull.train.ui.chat
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import es.ull.train.ui.theme.TrainColors
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,59 +111,124 @@ class ChatViewModel(private val repository: TrainRepository) : ViewModel() {
     }
 }
 
+private val SUGGESTIONS = listOf(
+    "¿Por qué me recomiendas esa carga?",
+    "¿Debería descansar hoy?",
+    "¿Cómo voy en sentadilla?",
+    "¿Cuánta agua debería beber al entrenar?",
+)
+
 @Composable
 fun ChatScreen(repository: TrainRepository) {
     val vm: ChatViewModel = viewModel(factory = factory { ChatViewModel(repository) })
     val state by vm.state.collectAsStateWithLifecycle()
     var input by rememberSaveable { mutableStateOf("") }
-    val listState = rememberLazyListState()
+    ChatContent(state, input, onInput = { input = it }, onSend = { text -> vm.send(text); input = "" })
+}
 
-    LaunchedEffect(state.messages.size) {
-        if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex)
+@Composable
+fun ChatContent(state: ChatUiState, input: String, onInput: (String) -> Unit, onSend: (String) -> Unit) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(state.messages.size, state.sending) {
+        val count = listState.layoutInfo.totalItemsCount
+        if (state.messages.isNotEmpty() && count > 0) listState.animateScrollToItem(count - 1)
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(TrainColors.lime),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = TrainColors.onLime)
+            }
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Entrenador TrAIn", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    state.messagesLeft?.let { "Te quedan $it mensajes hoy" } ?: "Conoce tus entrenos y tus recomendaciones",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (state.messages.isEmpty()) {
                 item {
-                    Text(
-                        "Pregúntame por tu entrenamiento o por qué te recomiendo una carga. " +
-                            "Mis respuestas son orientativas y no sustituyen a un profesional.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 16.dp),
-                    )
+                    Column(Modifier.padding(top = 24.dp, start = 4.dp, end = 4.dp)) {
+                        Text("¿En qué te ayudo?", style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            "Pregúntame por tu entrenamiento o por qué te recomiendo algo. Mis respuestas son orientativas y no sustituyen a un profesional.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
+                        )
+                        SUGGESTIONS.forEach { s ->
+                            Text(
+                                s,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier
+                                    .padding(bottom = 8.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(TrainColors.surface)
+                                    .border(1.dp, TrainColors.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                                    .clickable(enabled = !state.sending) { onSend(s) }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                            )
+                        }
+                    }
                 }
             }
             items(state.messages) { Bubble(it) }
-            if (state.sending) {
-                item { CircularProgressIndicator(Modifier.padding(8.dp)) }
-            }
+            if (state.sending) item { TypingBubble() }
         }
         state.notice?.let {
             Text(
                 it,
-                color = MaterialTheme.colorScheme.error,
+                color = TrainColors.light,
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
         }
-        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextField(
                 value = input,
-                onValueChange = { input = it },
+                onValueChange = onInput,
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Escribe tu pregunta") },
-                supportingText = state.messagesLeft?.let { left -> { Text("Te quedan $left mensajes hoy") } },
+                placeholder = { Text("Escribe tu pregunta…") },
                 maxLines = 4,
+                shape = RoundedCornerShape(26.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = TrainColors.surfaceHigh,
+                    unfocusedContainerColor = TrainColors.surfaceHigh,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
             )
-            IconButton(
-                onClick = { vm.send(input); input = "" },
-                enabled = input.isNotBlank() && !state.sending,
+            Spacer(Modifier.size(8.dp))
+            val enabled = input.isNotBlank() && !state.sending
+            FilledIconButton(
+                onClick = { onSend(input) },
+                enabled = enabled,
+                modifier = Modifier.size(52.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = TrainColors.lime,
+                    contentColor = TrainColors.onLime,
+                    disabledContainerColor = TrainColors.surfaceHigh,
+                    disabledContentColor = TrainColors.textMuted,
+                ),
             ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Enviar") }
         }
     }
@@ -156,15 +237,30 @@ fun ChatScreen(repository: TrainRepository) {
 @Composable
 private fun Bubble(message: ChatMessage) {
     val mine = message.role == ChatRole.USER
+    val shape = if (mine) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)
     Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = if (mine) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
-            modifier = Modifier.widthIn(max = 320.dp),
-        ) {
-            Text(message.content, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
-        }
+        Text(
+            message.content,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (mine) TrainColors.onLime else TrainColors.text,
+            modifier = Modifier
+                .widthIn(max = 300.dp)
+                .clip(shape)
+                .background(if (mine) TrainColors.lime else TrainColors.surfaceHigh)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun TypingBubble() {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp))
+            .background(TrainColors.surfaceHigh)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        repeat(3) { Box(Modifier.size(7.dp).clip(CircleShape).background(TrainColors.textMuted)) }
     }
 }

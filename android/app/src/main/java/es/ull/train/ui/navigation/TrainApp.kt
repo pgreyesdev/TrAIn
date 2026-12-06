@@ -9,6 +9,9 @@ import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.ui.unit.dp
+import es.ull.train.ui.theme.TrainColors
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,8 +45,9 @@ fun TrainApp(repository: TrainRepository) {
     val current = backStack?.destination
 
     Scaffold(
+        containerColor = TrainColors.background,
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = TrainColors.surface, tonalElevation = 0.dp) {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = current?.hierarchy?.any { it.route == tab.route } == true,
@@ -56,6 +60,13 @@ fun TrainApp(repository: TrainRepository) {
                         },
                         icon = { Icon(tab.icon, contentDescription = null) },
                         label = { Text(tab.label) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = TrainColors.onLime,
+                            indicatorColor = TrainColors.lime,
+                            selectedTextColor = TrainColors.text,
+                            unselectedIconColor = TrainColors.textMuted,
+                            unselectedTextColor = TrainColors.textMuted,
+                        ),
                     )
                 }
             }
