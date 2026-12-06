@@ -23,7 +23,7 @@ import json
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import FastAPI, HTTPException, Query, Response, status
 
 from app import schemas as s
 
@@ -226,6 +226,26 @@ def list_muscle_groups() -> list[s.MuscleGroup]:
     return [s.MuscleGroup(id=i, name=n) for i, n in enumerate(MUSCLE_GROUPS, start=1)]
 
 
+@app.get("/users", response_model=list[s.UserSummary], tags=["users"])
+def list_users(
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[s.UserSummary]:
+    return [
+        s.UserSummary(
+            id=u.id,
+            level=u.level,
+            goal=u.goal,
+            days_per_week=u.days_per_week,
+            signup_date=u.signup_date,
+            synthetic=u.synthetic,
+            session_count=len(store.sessions[u.id]),
+            last_session_date=max((x.date for x in store.sessions[u.id]), default=None),
+        )
+        for u in sorted(store.users.values(), key=lambda u: u.id)
+    ][offset : offset + limit]
+
+
 @app.post("/users", response_model=s.User, status_code=status.HTTP_201_CREATED, tags=["users"])
 def create_user(data: s.UserCreate) -> s.User:
     return store.add_user(data)
@@ -251,6 +271,28 @@ def get_program(user_id: int) -> s.Program:
 )
 def create_session(data: s.SessionCreate) -> s.Session:
     return store.add_session(data)
+
+
+@app.delete(
+    "/sessions/{session_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=NOT_FOUND,
+    tags=["sessions"],
+)
+def delete_session(
+    session_id: int,
+    user_id: Annotated[int, Query(description="Owner of the session; another user's session is a 404")],
+) -> Response:
+    store.user(user_id)
+    sessions = store.sessions[user_id]
+    found = next((x for x in sessions if x.id == session_id), None)
+    if found is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, f"Sesión {session_id} no encontrada para el usuario {user_id}"
+        )
+    sessions.remove(found)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @app.get("/users/{user_id}/sessions", response_model=list[s.Session], responses=NOT_FOUND, tags=["sessions"])

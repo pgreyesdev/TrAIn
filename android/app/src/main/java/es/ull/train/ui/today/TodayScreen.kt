@@ -56,15 +56,16 @@ import es.ull.train.ui.common.todayLabel
 import es.ull.train.ui.theme.TrainColors
 
 @Composable
-fun TodayScreen(repository: TrainRepository) {
+fun TodayScreen(repository: TrainRepository, onStartWorkout: () -> Unit = {}) {
     val vm: TodayViewModel = viewModel(factory = factory { TodayViewModel(repository) })
     val state by vm.state.collectAsStateWithLifecycle()
+    val questionnaire by vm.questionnaire.collectAsStateWithLifecycle()
 
     when (val rec = state.recommendation) {
-        null -> QuestionnaireContent(state.questionnaire, vm::updateQuestionnaire, vm::requestRecommendation)
+        null -> QuestionnaireContent(questionnaire, vm::updateQuestionnaire, vm::requestRecommendation)
         Loadable.Loading -> LoadingBox()
         is Loadable.Failed -> ErrorBox(rec.message, onRetry = vm::requestRecommendation)
-        is Loadable.Ready -> RecommendationContent(rec.data, onEdit = vm::editQuestionnaire)
+        is Loadable.Ready -> RecommendationContent(rec.data, onEdit = vm::editQuestionnaire, onStartWorkout = onStartWorkout)
     }
 }
 
@@ -78,7 +79,7 @@ fun QuestionnaireContent(
     onChange: ((Questionnaire) -> Questionnaire) -> Unit,
     onSubmit: () -> Unit,
 ) {
-    val answered = listOf(q.sleep, q.body, q.energy, q.extraActivity, q.pain).count { it != null }
+    val answered = q.answeredCount()
     LazyColumn(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -90,40 +91,7 @@ fun QuestionnaireContent(
                 subtitle = "Cinco preguntas rápidas y te digo qué toca. Puedes saltarte las que quieras.",
             )
         }
-        item {
-            QuestionCard("Sueño", "¿Cómo has dormido?", listOf(1 to "Mal", 2 to "Normal", 3 to "Bien"), q.sleep) { v ->
-                onChange { it.copy(sleep = v) }
-            }
-        }
-        item {
-            QuestionCard("Cuerpo", "¿Cómo notas los músculos?", listOf(1 to "Fresco", 2 to "Cargado", 3 to "Muy cargado"), q.body) { v ->
-                onChange { it.copy(body = v) }
-            }
-        }
-        item {
-            QuestionCard("Energía", "¿Con cuánta energía vienes?", listOf(1 to "Baja", 2 to "Normal", 3 to "Alta"), q.energy) { v ->
-                onChange { it.copy(energy = v) }
-            }
-        }
-        item {
-            QuestionCard("Otro deporte", "¿Hiciste otra actividad ayer?", listOf(0 to "No", 1 to "Suave", 2 to "Intensa"), q.extraActivity) { v ->
-                onChange { it.copy(extraActivity = v) }
-            }
-        }
-        item {
-            QuestionCard("Dolor", "¿Te duele algo?", listOf(false to "No", true to "Sí"), q.pain) { v ->
-                onChange { it.copy(pain = v) }
-            }
-        }
-        if (q.pain == true) {
-            item {
-                Text(
-                    "Si el dolor es fuerte o no mejora, consulta a un profesional sanitario.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TrainColors.rest,
-                )
-            }
-        }
+        item { QuestionnaireQuestions(q, onChange) }
         item {
             Button(
                 onClick = onSubmit,
@@ -143,6 +111,37 @@ fun QuestionnaireContent(
         }
     }
 }
+
+/** Las cinco preguntas del cuestionario; se usan en Hoy y en Registrar. */
+@Composable
+fun QuestionnaireQuestions(q: Questionnaire, onChange: ((Questionnaire) -> Questionnaire) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        QuestionCard("Sueño", "¿Cómo has dormido?", listOf(1 to "Mal", 2 to "Normal", 3 to "Bien"), q.sleep) { v ->
+            onChange { it.copy(sleep = v) }
+        }
+        QuestionCard("Cuerpo", "¿Cómo notas los músculos?", listOf(1 to "Fresco", 2 to "Cargado", 3 to "Muy cargado"), q.body) { v ->
+            onChange { it.copy(body = v) }
+        }
+        QuestionCard("Energía", "¿Con cuánta energía vienes?", listOf(1 to "Baja", 2 to "Normal", 3 to "Alta"), q.energy) { v ->
+            onChange { it.copy(energy = v) }
+        }
+        QuestionCard("Otro deporte", "¿Hiciste otra actividad ayer?", listOf(0 to "No", 1 to "Suave", 2 to "Intensa"), q.extraActivity) { v ->
+            onChange { it.copy(extraActivity = v) }
+        }
+        QuestionCard("Dolor", "¿Te duele algo?", listOf(false to "No", true to "Sí"), q.pain) { v ->
+            onChange { it.copy(pain = v, painZoneId = if (v == true) it.painZoneId else null) }
+        }
+        if (q.pain == true) {
+            Text(
+                "Si el dolor es fuerte o no mejora, consulta a un profesional sanitario.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TrainColors.rest,
+            )
+        }
+    }
+}
+
+fun Questionnaire.answeredCount(): Int = listOf(sleep, body, energy, extraActivity, pain).count { it != null }
 
 @Composable
 private fun <T> QuestionCard(
@@ -175,7 +174,7 @@ private fun DayStatus.look() = when (this) {
 }
 
 @Composable
-fun RecommendationContent(rec: Recommendation, onEdit: () -> Unit) {
+fun RecommendationContent(rec: Recommendation, onEdit: () -> Unit, onStartWorkout: () -> Unit = {}) {
     LazyColumn(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -193,6 +192,16 @@ fun RecommendationContent(rec: Recommendation, onEdit: () -> Unit) {
             items(rec.loads, key = { it.exerciseId }) { LoadRow(it) }
         }
         item {
+            if (rec.loads.isNotEmpty()) {
+                Button(
+                    onClick = onStartWorkout,
+                    modifier = Modifier.fillMaxWidth().height(56.dp).padding(top = 4.dp),
+                ) {
+                    Text("Empezar a entrenar", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.size(8.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                }
+            }
             OutlinedButton(
                 onClick = onEdit,
                 modifier = Modifier.fillMaxWidth().height(52.dp).padding(top = 4.dp),

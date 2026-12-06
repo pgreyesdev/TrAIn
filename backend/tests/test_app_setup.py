@@ -84,7 +84,7 @@ def test_starts_without_database_or_models(env: pytest.MonkeyPatch, tmp_path: Pa
         assert app.state.engine is None
         assert client.get("/health").json() == {
             "status": "ok",
-            "api_version": "1.0.0",
+            "api_version": "1.1.0",
             "database": False,
             "models_loaded": False,
             "model_version": None,

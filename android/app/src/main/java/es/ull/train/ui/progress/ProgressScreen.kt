@@ -69,6 +69,7 @@ import es.ull.train.ui.common.toLoadable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 data class ProgressUiState(
@@ -81,7 +82,13 @@ class ProgressViewModel(private val repository: TrainRepository) : ViewModel() {
     private val _state = MutableStateFlow(ProgressUiState())
     val state: StateFlow<ProgressUiState> = _state.asStateFlow()
 
-    init { loadExercises() }
+    init {
+        loadExercises()
+        // Una sesión nueva o borrada cambia la gráfica del ejercicio elegido.
+        viewModelScope.launch {
+            repository.dataVersion.drop(1).collect { _state.value.selected?.let(::select) }
+        }
+    }
 
     /** Ejercicios de la rutina del usuario primero; si falla la rutina, todo el catálogo. */
     fun loadExercises() {

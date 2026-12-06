@@ -103,4 +103,71 @@ class ApiContractTest {
         )
         assertFalse(json.contains("null"))
     }
+
+    @Test
+    fun usersListAndCreate() = runTest {
+        val users = UsersRepository(ApiClient.create(server.url("/").toString()))
+        respond(
+            """[{"id":1,"level":"intermedio","goal":"hipertrofia","days_per_week":4,"signup_date":"2025-12-01",
+                "synthetic":true,"session_count":152,"last_session_date":"2026-11-30"}]""",
+        )
+        val list = users.users().getOrThrow()
+        assertEquals("/users?limit=500", server.takeRequest().path)
+        assertEquals(152, list.single().sessionCount)
+
+        respond(
+            """{"id":201,"sex":"M","birth_date":"1998-07-01","height_cm":165.0,"weight_kg":60.0,"level":"principiante",
+                "goal":"fuerza","days_per_week":3,"signup_date":"2026-12-06","synthetic":false}""",
+            code = 201,
+        )
+        val created = users.createUser(
+            UserCreate(sex = "M", birthDate = "1998-07-01", heightCm = 165.0, weightKg = 60.0, level = "principiante", goal = "fuerza", daysPerWeek = 3),
+        ).getOrThrow()
+        val req = server.takeRequest()
+        assertEquals("POST", req.method)
+        assertEquals(
+            """{"sex":"M","birth_date":"1998-07-01","height_cm":165.0,"weight_kg":60.0,"level":"principiante","goal":"fuerza","days_per_week":3}""",
+            req.body.readUtf8(),
+        )
+        assertEquals(201L, created.id)
+    }
+
+    @Test
+    fun saveAndDeleteSessionRefreshData() = runTest {
+        repo.saveDraft(Workouts.start(1, null, null))
+        respond(
+            """{"id":10001,"user_id":1,"program_id":null,"program_day":null,"date":"2026-12-06","start_time":"18:30:00",
+                "duration_min":60,"questionnaire":null,"session_hardness":3,"notes":null,
+                "sets":[{"id":5,"exercise_id":1,"exercise_order":1,"set_number":1,"type":"efectiva","target_reps":8,"reps":8,
+                         "load_kg":80.0,"added_kg":null,"assistance_kg":null,"duration_s":null,"distance_m":null,"rpe":8.0,"completed":true}]}""",
+            code = 201,
+        )
+        val body = SessionCreate(userId = 1, date = "2026-12-06", sets = listOf(SetIn(1, 1, 1, reps = 8, loadKg = 80.0)))
+        val saved = repo.saveSession(body).getOrThrow()
+        assertEquals("/sessions", server.takeRequest().path)
+        assertEquals(1, repo.dataVersion.value)
+        assertNull(repo.loadDraft())
+
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertTrue(repo.deleteSession(saved.id).isSuccess)
+        val req = server.takeRequest()
+        assertEquals("DELETE", req.method)
+        assertEquals("/sessions/10001?user_id=1", req.path)
+        assertEquals(2, repo.dataVersion.value)
+
+        respond("""{"detail":"Sesión 10001 no encontrada para el usuario 1"}""", code = 404)
+        assertEquals("Sesión 10001 no encontrada para el usuario 1", repo.deleteSession(saved.id).exceptionOrNull()!!.message)
+        assertEquals(2, repo.dataVersion.value)
+    }
+
+    @Test
+    fun userSessionIsRemembered() {
+        val store = InMemoryStore()
+        val session = LocalUserSession(store)
+        assertNull(session.userId.value)
+        session.signIn(42)
+        assertEquals(42L, LocalUserSession(store).userId.value)
+        session.signOut()
+        assertNull(LocalUserSession(store).userId.value)
+    }
 }

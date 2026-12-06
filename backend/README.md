@@ -30,8 +30,8 @@ O todo con Docker, desde la raíz: `docker compose up -d --build --wait` levanta
 | Ruta | Estado |
 | --- | --- |
 | `GET /health`, `GET /catalog/exercises`, `GET /catalog/muscle-groups` | Hecho |
-| `POST /users`, `GET /users/{id}`, `GET /users/{id}/program` | Hecho |
-| `POST /sessions`, `GET /users/{id}/sessions` | Hecho |
+| `GET /users`, `POST /users`, `GET /users/{id}`, `GET /users/{id}/program` | Hecho (`GET /users`: selector de usuario de la app, T17) |
+| `POST /sessions`, `GET /users/{id}/sessions`, `DELETE /sessions/{id}?user_id=` | Hecho (el borrado rehace `estado_diario`, T17) |
 | `GET /users/{id}/progress` | Hecho (lee `rendimiento_ejercicio`) |
 | `GET /users/{id}/recommendations` | Hecho (T14): Motor de IA; 503 si no hay modelos entrenados |
 | `POST /chat` | Hecho (T20): agente con LLM (Claude u OpenAI), herramientas y base de conocimiento; `no_api_key` sin clave |

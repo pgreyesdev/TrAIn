@@ -23,7 +23,23 @@ import es.ull.train.data.StatusProbabilities
 import es.ull.train.ui.chat.ChatContent
 import es.ull.train.ui.chat.ChatUiState
 import es.ull.train.ui.common.Loadable
-import es.ull.train.ui.log.LogContent
+import es.ull.train.data.DraftSet
+import es.ull.train.data.Session
+import es.ull.train.data.SetOut
+import es.ull.train.data.User
+import es.ull.train.data.UserSummary
+import es.ull.train.data.Workouts
+import es.ull.train.ui.common.LocalProfileAction
+import es.ull.train.ui.common.ProfileAction
+import es.ull.train.ui.log.FinishContent
+import es.ull.train.ui.log.SavedContent
+import es.ull.train.ui.log.StartContent
+import es.ull.train.ui.log.WorkoutContent
+import es.ull.train.ui.profile.ProfileContent
+import es.ull.train.ui.users.NewUserContent
+import es.ull.train.ui.users.NewUserForm
+import es.ull.train.ui.users.UsersContent
+import androidx.compose.runtime.CompositionLocalProvider
 import es.ull.train.ui.progress.ProgressContent
 import es.ull.train.ui.theme.TrainColors
 import es.ull.train.ui.theme.TrainTheme
@@ -48,7 +64,9 @@ class ScreenshotTest {
         val dir = System.getProperty("screenshots.dir") ?: "build/screenshots"
         captureRoboImage("$dir/$name.png") {
             TrainTheme {
-                Box(Modifier.fillMaxSize().background(TrainColors.background)) { content() }
+                CompositionLocalProvider(LocalProfileAction provides ProfileAction(1) {}) {
+                    Box(Modifier.fillMaxSize().background(TrainColors.background)) { content() }
+                }
             }
         }
     }
@@ -62,7 +80,49 @@ class ScreenshotTest {
     fun recommendation() = shot("2_hoy_recomendacion") { RecommendationContent(SAMPLE_REC, onEdit = {}) }
 
     @Test
-    fun log() = shot("3_registrar") { LogContent(SAMPLE_PROGRAM) }
+    fun log() = shot("3_registrar") {
+        StartContent(SAMPLE_PROGRAM, Questionnaire(sleep = 3, body = 2, energy = 2, extraActivity = 0, pain = false), SAMPLE_RECENT)
+    }
+
+    @Test
+    fun workout() = shot("3b_registrar_series") { WorkoutContent(SAMPLE_DRAFT, emptyList()) }
+
+    @Test
+    fun finish() = shot("3c_registrar_terminar") {
+        Box(Modifier.background(TrainColors.surface)) { FinishContent(SAMPLE_DRAFT, emptyList(), saving = false) }
+    }
+
+    @Test
+    fun saved() = shot("3d_registrar_guardada") {
+        SavedContent(SAMPLE_RECENT[0], SAMPLE_PROGRAM.days[1].exercises.associate { it.exerciseId to it.exerciseName })
+    }
+
+    @Test
+    fun users() = shot("0a_elegir_usuario") {
+        CompositionLocalProvider(LocalProfileAction provides null) { UsersContent(SAMPLE_USERS, "", {}, {}, {}) }
+    }
+
+    @Test
+    fun newUser() = shot("0b_nuevo_usuario") {
+        CompositionLocalProvider(LocalProfileAction provides null) {
+            NewUserContent(
+                NewUserForm(sex = "M", weightKg = "62", heightCm = "168", birthYear = "1999", level = "principiante", goal = "hipertrofia", daysPerWeek = 3),
+                emptyList(), saving = false, onChange = {}, onSubmit = {}, onBack = {},
+            )
+        }
+    }
+
+    @Test
+    fun profile() = shot("7_perfil") {
+        Box(Modifier.background(TrainColors.surface)) {
+            ProfileContent(
+                1,
+                User(1, "H", "1996-03-02", 178.0, 79.5, "intermedio", "hipertrofia", 4, "2025-12-01", true),
+                SAMPLE_PROGRAM,
+                null,
+            )
+        }
+    }
 
     @Test
     fun progress() = shot("4_progreso") {
@@ -119,6 +179,41 @@ class ScreenshotTest {
                 )
             },
         )
+
+        val SAMPLE_RECENT = listOf(
+            Session(
+                id = 10002, userId = 1, programId = 101, programDay = 1, date = "2026-12-04", startTime = "18:30:00",
+                durationMin = 62, sessionHardness = 3,
+                sets = listOf(1, 5, 8).flatMapIndexed { order, ex ->
+                    (1..3).map { n ->
+                        SetOut(
+                            id = order * 10L + n, exerciseId = ex, exerciseOrder = order + 1, setNumber = n, type = "efectiva",
+                            reps = 8, loadKg = 80.0 - order * 20 + (if (n == 1) 0.0 else 2.5), rpe = 7.5 + n * 0.5, completed = true,
+                        )
+                    }
+                },
+            ),
+            Session(id = 10001, userId = 1, programId = 101, programDay = 4, date = "2026-12-02", durationMin = 55, sessionHardness = 2, sets = emptyList()),
+        )
+
+        val SAMPLE_DRAFT = Workouts.start(1, SAMPLE_PROGRAM, SAMPLE_REC, now = System.currentTimeMillis() - 38 * 60_000L).let { d ->
+            d.copy(
+                startTime = "18:30:00",
+                exercises = d.exercises.mapIndexed { i, e ->
+                    when (i) {
+                        0 -> e.copy(sets = e.sets.mapIndexed { n, s -> if (n < 2) s.copy(done = true, rpe = 7.5 + n) else s })
+                        1 -> e.copy(sets = listOf(e.sets[0].copy(reps = "9", rpe = 8.0, done = true)) + e.sets.drop(1))
+                        else -> e
+                    }
+                },
+            )
+        }
+
+        val SAMPLE_USERS = listOf(
+            UserSummary(201, "principiante", "hipertrofia", 3, "2026-12-06", false, 2, "2026-12-05"),
+        ) + (1L..6L).map { id ->
+            UserSummary(id, listOf("intermedio", "avanzado", "principiante")[id.toInt() % 3], listOf("fuerza", "hipertrofia", "perdida_grasa", "mantenimiento")[id.toInt() % 4], 3 + id.toInt() % 4, "2025-12-01", true, 120 + id.toInt() * 7, "2026-11-30")
+        }
 
         val SAMPLE_EXERCISES = listOf("Press banca con barra", "Sentadilla trasera", "Peso muerto", "Remo con barra")
             .mapIndexed { i, n ->

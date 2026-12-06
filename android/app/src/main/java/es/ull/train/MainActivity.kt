@@ -1,12 +1,12 @@
 package es.ull.train
 
-import android.os.Bundle
 import android.graphics.Color
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import es.ull.train.ui.navigation.TrainApp
+import es.ull.train.ui.navigation.TrainRoot
 import es.ull.train.ui.theme.TrainTheme
 
 class MainActivity : ComponentActivity() {
@@ -16,10 +16,10 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
-        val repository = (application as TrainApplication).repository
+        val app = application as TrainApplication
         setContent {
             TrainTheme {
-                TrainApp(repository)
+                TrainRoot(app.session, app.users, app::repositoryFor)
             }
         }
     }

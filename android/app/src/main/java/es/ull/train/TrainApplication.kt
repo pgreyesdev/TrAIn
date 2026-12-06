@@ -2,13 +2,23 @@ package es.ull.train
 
 import android.app.Application
 import es.ull.train.data.ApiClient
+import es.ull.train.data.LocalUserSession
+import es.ull.train.data.PreferencesStore
+import es.ull.train.data.TrainApi
 import es.ull.train.data.TrainRepository
+import es.ull.train.data.UserSession
+import es.ull.train.data.UsersRepository
 
 class TrainApplication : Application() {
-    val repository: TrainRepository by lazy {
-        TrainRepository(
-            api = ApiClient.create(BuildConfig.API_BASE_URL, debug = BuildConfig.DEBUG),
-            userId = BuildConfig.DEMO_USER_ID,
-        )
-    }
+    private val api: TrainApi by lazy { ApiClient.create(BuildConfig.API_BASE_URL, debug = BuildConfig.DEBUG) }
+    private val store by lazy { PreferencesStore(this) }
+
+    val session: UserSession by lazy { LocalUserSession(store) }
+    val users: UsersRepository by lazy { UsersRepository(api) }
+
+    private val repositories = mutableMapOf<Long, TrainRepository>()
+
+    /** Un repositorio por usuario: al cambiar de usuario no se mezclan sus datos del día. */
+    fun repositoryFor(userId: Long): TrainRepository =
+        repositories.getOrPut(userId) { TrainRepository(api, userId, store) }
 }

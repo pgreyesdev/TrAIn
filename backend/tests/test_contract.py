@@ -17,11 +17,13 @@ EXPECTED_ROUTES = {
     ("GET", "/health"),
     ("GET", "/catalog/exercises"),
     ("GET", "/catalog/muscle-groups"),
+    ("GET", "/users"),
     ("POST", "/users"),
     ("GET", "/users/{user_id}"),
     ("GET", "/users/{user_id}/program"),
     ("POST", "/sessions"),
     ("GET", "/users/{user_id}/sessions"),
+    ("DELETE", "/sessions/{session_id}"),
     ("GET", "/users/{user_id}/recommendations"),
     ("GET", "/users/{user_id}/progress"),
     ("POST", "/chat"),
@@ -177,6 +179,17 @@ def test_session_roundtrip(client: TestClient) -> None:
     listed = client.get(f"/users/{mock.DEMO_USER_ID}/sessions").json()
     assert listed == [session]
     assert client.get(f"/users/{mock.DEMO_USER_ID}/program").json()["next_day"] == 2
+
+
+def test_list_users_and_delete_session(client: TestClient) -> None:
+    session = client.post("/sessions", json=session_body()).json()
+    (demo,) = [u for u in client.get("/users").json() if u["id"] == mock.DEMO_USER_ID]
+    assert demo["session_count"] == 1 and demo["last_session_date"] == session["date"]
+    url = f"/sessions/{session['id']}"
+    assert client.delete(url, params={"user_id": 999}).status_code == 404
+    assert client.delete(url, params={"user_id": mock.DEMO_USER_ID}).status_code == 204
+    assert client.get(f"/users/{mock.DEMO_USER_ID}/sessions").json() == []
+    assert client.delete(url, params={"user_id": mock.DEMO_USER_ID}).status_code == 404
 
 
 def test_session_bad_rpe_is_422(client: TestClient) -> None:

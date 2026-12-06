@@ -302,3 +302,68 @@ def test_missing_schema_is_503(pool, conn: psycopg.Connection) -> None:
     finally:
         conn.execute("ALTER TABLE grupo_muscular_tmp RENAME TO grupo_muscular")
         conn.commit()
+
+
+def test_list_users_for_the_picker(db_client: TestClient) -> None:
+    first = create_user(db_client)
+    second = create_user(db_client, level="principiante", goal="fuerza", days_per_week=3)
+    program, day = first_day(db_client, second["id"])
+    db_client.post("/sessions", json=session_body(second, program, day, "2026-11-30"))
+
+    users = db_client.get("/users").json()
+    assert [u["id"] for u in users] == [first["id"], second["id"]]
+    assert users[0]["session_count"] == 0 and users[0]["last_session_date"] is None
+    assert users[1] == {
+        "id": second["id"],
+        "level": "principiante",
+        "goal": "fuerza",
+        "days_per_week": 3,
+        "signup_date": second["signup_date"],
+        "synthetic": False,
+        "session_count": 1,
+        "last_session_date": "2026-11-30",
+    }
+    assert [u["id"] for u in db_client.get("/users", params={"limit": 1, "offset": 1}).json()] == [
+        second["id"]
+    ]
+    assert db_client.get("/users", params={"limit": 0}).status_code == 422
+
+
+def test_delete_session_recomputes_layer_3(db_client: TestClient, conn: psycopg.Connection) -> None:
+    user = create_user(db_client)
+    other = create_user(db_client)
+    program, day = first_day(db_client, user["id"])
+    keep = db_client.post("/sessions", json=session_body(user, program, day, "2026-11-30")).json()
+    wrong = db_client.post(
+        "/sessions", json=session_body(user, program, program["days"][1], "2026-12-01", load=90.0)
+    ).json()
+
+    def perf_sessions() -> set[int]:
+        rows = conn.execute(
+            "SELECT DISTINCT sesion_id FROM rendimiento_ejercicio WHERE usuario_id = %s", (user["id"],)
+        ).fetchall()
+        return {r["sesion_id"] for r in rows}
+
+    def load_on(date: str) -> float:
+        row = conn.execute(
+            "SELECT carga_aguda_7d FROM estado_diario WHERE usuario_id = %s AND fecha = %s",
+            (user["id"], date),
+        ).fetchone()
+        return row["carga_aguda_7d"]
+
+    assert perf_sessions() == {keep["id"], wrong["id"]}
+    before = load_on("2026-12-02")
+    assert before > load_on("2026-12-01") > 0
+
+    # Another user's session is not found, and nothing changes.
+    url = f"/sessions/{wrong['id']}"
+    assert db_client.delete(url, params={"user_id": other["id"]}).status_code == 404
+    assert db_client.delete(url).status_code == 422
+
+    response = db_client.delete(url, params={"user_id": user["id"]})
+    assert response.status_code == 204 and response.content == b""
+    assert [x["id"] for x in db_client.get(f"/users/{user['id']}/sessions").json()] == [keep["id"]]
+    assert perf_sessions() == {keep["id"]}
+    assert load_on("2026-12-02") < before
+    assert db_client.get(f"/users/{user['id']}/program").json()["next_day"] == 2
+    assert db_client.delete(url, params={"user_id": user["id"]}).status_code == 404

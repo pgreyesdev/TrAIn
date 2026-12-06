@@ -10,12 +10,12 @@ import es.ull.train.ui.common.toLoadable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Flujo del día: primero el cuestionario y después la recomendación. */
 data class TodayUiState(
-    val questionnaire: Questionnaire = Questionnaire(),
     /** null mientras se responde el cuestionario. */
     val recommendation: Loadable<Recommendation>? = null,
 )
@@ -24,15 +24,24 @@ class TodayViewModel(private val repository: TrainRepository) : ViewModel() {
     private val _state = MutableStateFlow(TodayUiState())
     val state: StateFlow<TodayUiState> = _state.asStateFlow()
 
-    fun updateQuestionnaire(transform: (Questionnaire) -> Questionnaire) {
-        _state.update { it.copy(questionnaire = transform(it.questionnaire)) }
+    /** Compartido con Registrar: se envía con la sesión. */
+    val questionnaire: StateFlow<Questionnaire> = repository.questionnaire
+
+    init {
+        // Tras guardar o borrar una sesión, la recomendación que se ve ya no vale: se pide otra.
+        viewModelScope.launch {
+            repository.dataVersion.drop(1).collect {
+                if (_state.value.recommendation != null) requestRecommendation()
+            }
+        }
     }
 
+    fun updateQuestionnaire(transform: (Questionnaire) -> Questionnaire) = repository.updateQuestionnaire(transform)
+
     fun requestRecommendation() {
-        val q = _state.value.questionnaire
         _state.update { it.copy(recommendation = Loadable.Loading) }
         viewModelScope.launch {
-            val result = repository.recommendation(q).toLoadable()
+            val result = repository.recommendation(questionnaire.value).toLoadable()
             _state.update { it.copy(recommendation = result) }
         }
     }

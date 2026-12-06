@@ -1,6 +1,6 @@
 # App Android
 
-Responsable: Pablo. Tareas T16 a T18 y T21.
+Responsable: Pablo. Tareas T16 a T18 y T21 (T17, registro de entrenamientos y elección de usuario: 06/12/2026).
 
 Kotlin + Jetpack Compose + Material 3, Retrofit + kotlinx.serialization y ViewModel + StateFlow. Consume el contrato de [`docs/api.md`](../docs/api.md).
 
@@ -9,19 +9,23 @@ Kotlin + Jetpack Compose + Material 3, Retrofit + kotlinx.serialization y ViewMo
 ```
 android/
 ├── gradle/libs.versions.toml        # version catalog
-├── gradle.properties                # trainApiUrl y trainDemoUserId
+├── gradle.properties                # trainApiUrl
 └── app/src/main/java/es/ull/train/
     ├── MainActivity.kt, TrainApplication.kt
     ├── data/
     │   ├── ApiModels.kt             # modelos del contrato (@SerialName en snake_case)
     │   ├── TrainApi.kt              # endpoints Retrofit
     │   ├── ApiClient.kt             # Retrofit + OkHttp + Json(ignoreUnknownKeys)
-    │   └── TrainRepository.kt       # llamadas con Result y errores en español
+    │   ├── TrainRepository.kt       # llamadas con Result y errores en español; estado del día por usuario
+    │   ├── UserSession.kt           # usuario elegido (aquí encajará el login)
+    │   └── Workout.kt               # entrenamiento en curso → POST /sessions
     └── ui/
         ├── theme/                   # tema Material 3 (claro y oscuro)
         ├── navigation/TrainApp.kt   # barra inferior: Hoy, Registrar, Progreso, Chat
         ├── today/                   # cuestionario → estado del día, fatiga y cargas
-        ├── log/                     # rutina del día (el registro de series llega en T17)
+        ├── users/                   # elegir usuario o crear perfil
+        ├── profile/                 # perfil y "Cambiar de usuario"
+        ├── log/                     # Registrar: cuestionario, series, dureza, guardar y deshacer
         ├── progress/                # e1RM por ejercicio con una gráfica sencilla (T18 la completa)
         ├── chat/                    # chat con el agente (POST /chat)
         └── common/                  # estados de carga, errores y formato
@@ -45,7 +49,19 @@ Por defecto, el backend desplegado en Fly.io: `https://train-backend-marbled-gla
 ./gradlew assembleDebug -PtrainApiUrl=http://10.0.2.2:8000/
 ```
 
-El usuario de demo es el 1 (`-PtrainDemoUserId=...` para otro de los 200 de la BD de demo). La app nunca llama al proveedor del LLM: el chat pasa siempre por el backend.
+La app nunca llama al proveedor del LLM: el chat pasa siempre por el backend.
+
+## Usuarios (sin login)
+
+Al abrirla por primera vez, la app pide elegir un usuario (`GET /users`: los 200 de demo y los creados en la app) o crear un perfil (`POST /users`, con la rutina que genera el backend). El `user_id` se recuerda en el móvil; se cambia con el botón redondo de la esquina (perfil → *Cambiar de usuario*). Todo lo que depende del usuario lee `UserSession.userId`, así que un login futuro solo tiene que implementar `UserSession` (guardar el token y el `user_id` del backend).
+
+## Registrar (T17)
+
+1. Cuestionario (el mismo que en Hoy: si ya se respondió allí, aparece respondido).
+2. *Empezar entrenamiento*: los ejercicios del día de rutina con las series objetivo rellenas con la carga sugerida por el Motor de IA (o la última si no hay sugerencia). Por serie: carga (o lastre), repeticiones (o segundos) y RPE de 6 a 10; se marca al acabarla. Se pueden añadir o quitar series y ejercicios del catálogo, o hacer un entrenamiento libre.
+3. El entrenamiento en curso se guarda en el móvil: si se cierra la app, sigue ahí.
+4. *Terminar*: dureza (1-4) y notas → `POST /sessions` con las series marcadas. El backend recalcula la capa 3, así que Hoy (siguiente día de rutina) y Progreso se recargan solos.
+5. La sesión recién guardada, o cualquiera de las últimas, se puede borrar (`DELETE /sessions/{id}`).
 
 ## Compilar y probar
 

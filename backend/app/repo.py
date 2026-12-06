@@ -100,6 +100,32 @@ def get_user(conn: psycopg.Connection, user_id: int) -> s.User:
     )
 
 
+def list_users(conn: psycopg.Connection, limit: int = 200, offset: int = 0) -> list[s.UserSummary]:
+    rows = fetch_all(
+        conn,
+        """
+        SELECT u.id, u.nivel, u.objetivo, u.dias_semana, u.fecha_alta, u.es_sintetico,
+               count(se.id) AS sesiones, max(se.fecha) AS ultima
+        FROM usuario u LEFT JOIN sesion se ON se.usuario_id = u.id
+        GROUP BY u.id ORDER BY u.id LIMIT %(limit)s OFFSET %(offset)s
+        """,
+        {"limit": limit, "offset": offset},
+    )
+    return [
+        s.UserSummary(
+            id=r["id"],
+            level=r["nivel"],
+            goal=r["objetivo"],
+            days_per_week=r["dias_semana"],
+            signup_date=r["fecha_alta"],
+            synthetic=r["es_sintetico"],
+            session_count=r["sesiones"],
+            last_session_date=r["ultima"],
+        )
+        for r in rows
+    ]
+
+
 def require_user(conn: psycopg.Connection, user_id: int) -> None:
     if fetch_one(conn, "SELECT 1 FROM usuario WHERE id = %(uid)s", {"uid": user_id}) is None:
         raise not_found(f"Usuario {user_id} no encontrado")
@@ -319,6 +345,18 @@ def insert_session(conn: psycopg.Connection, data: s.SessionCreate) -> int:
             rows,
         )
     return session_id
+
+
+def delete_session(conn: psycopg.Connection, user_id: int, session_id: int) -> None:
+    """Deletes one session of the user; `serie` and `rendimiento_ejercicio` cascade."""
+    require_user(conn, user_id)
+    deleted = fetch_one(
+        conn,
+        "DELETE FROM sesion WHERE id = %(sid)s AND usuario_id = %(uid)s RETURNING id",
+        {"sid": session_id, "uid": user_id},
+    )
+    if deleted is None:
+        raise not_found(f"Sesión {session_id} no encontrada para el usuario {user_id}")
 
 
 def list_sessions(
