@@ -121,6 +121,14 @@ export TRAIN_TEST_DSN=postgresql://train:train@localhost:5432/train_test
 (cd train_datos && pytest -q tests) && pytest -q ml/tests && (cd backend && pytest -q)
 ```
 
+Despliegue en Fly.io (detalles en [`docs/despliegue_fly.md`](docs/despliegue_fly.md)): backend activo 24 h con la BD en Supabase o Neon. Con los modelos entrenados en `ml/artifacts/` y la BD cargada:
+
+```bash
+fly launch --no-deploy --copy-config      # una vez
+fly secrets set --stage DATABASE_URL='...' ANTHROPIC_API_KEY='...'
+fly deploy --ha=false
+```
+
 Cada fase añade aquí sus instrucciones (app en T16).
 
 ## Gestión del proyecto

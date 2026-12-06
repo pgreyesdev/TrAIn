@@ -1,0 +1,42 @@
+# Fly.io: backend de TrAIn activo 24 h (guía: docs/despliegue_fly.md).
+# Se despliega desde la raíz del repositorio con `fly deploy`.
+# Los secretos (DATABASE_URL, ANTHROPIC_API_KEY, OPENAI_API_KEY) NO van aquí:
+# `fly secrets set ...` los guarda cifrados y los da como variables de entorno.
+
+app = "train-backend"          # cámbialo si el nombre ya está cogido (debe ser único en Fly)
+primary_region = "fra"         # Fráncfort: cerca de Neon/Supabase en eu-central-1
+
+[build]
+  dockerfile = "backend/Dockerfile"
+  build-target = "fly"         # imagen con los modelos de ml/artifacts/*.joblib
+
+[env]
+  # Configuración no secreta (la misma que backend/.env.example).
+  MODELS_DIR = "/srv/ml/artifacts"
+  LLM_PROVIDER = "anthropic"   # anthropic | openai
+  MAX_MESSAGES_PER_DAY = "30"
+  # LLM_MODEL = ""             # vacío: modelo por defecto del proveedor (app/config.py)
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  # Siempre encendida: no se para por inactividad y hay una máquina como mínimo.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 20
+    hard_limit = 25
+
+  [[http_service.checks]]
+    grace_period = "20s"       # carga de los modelos al arrancar
+    interval = "60s"
+    timeout = "5s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"               # pandas + scikit-learn + modelos; 512 MB se queda corto

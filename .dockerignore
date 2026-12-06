@@ -1,4 +1,4 @@
-# Only what backend/Dockerfile copies is needed; keep data, models and secrets out.
+# Only what backend/Dockerfile copies is needed; keep data and secrets out.
 **/.env
 **/datos/
 **/datos_*/
@@ -9,5 +9,8 @@
 .git/
 .venv/
 android/
-ml/artifacts/
+# Only the trained models (*.joblib) for the "fly" stage of backend/Dockerfile;
+# features, evaluation and Parquet stay out.
+ml/artifacts/*
+!ml/artifacts/*.joblib
 docs/
