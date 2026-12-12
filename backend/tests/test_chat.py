@@ -66,8 +66,11 @@ def test_chat_with_tools(db_client: TestClient, user: dict) -> None:
         "status": "ok",
         "reply": "Tu press banca ha subido de 50 a 52,5 kg esta semana.",
         "tools_used": ["get_history", "get_progress"],
+        "sources": body["sources"],
+        "safety": "none",
         "messages_left_today": 29,
     }
+    assert body["sources"] and all("#" in ref for ref in body["sources"])  # knowledge used (RAG)
     tool_results = {
         m.tool_call_id: json.loads(m.content) for m in llm.calls[1]["messages"] if m.role == "tool"
     }
@@ -109,6 +112,7 @@ def test_emergency_is_answered_without_the_llm(db_client: TestClient, user: dict
     for _ in range(3):  # also with the quota spent, and it does not spend it
         body = ask(db_client, user, "Me duele el pecho y me falta el aire al entrenar")
         assert body["status"] == "ok" and "112" in body["reply"] and body["tools_used"] == []
+        assert body["safety"] == "emergency" and body["sources"] == []
         assert body["messages_left_today"] == 1
     db_client.app.state.llm = None
     assert "024" in ask(db_client, user, "No quiero seguir viviendo")["reply"]  # without a key too
@@ -123,6 +127,8 @@ def test_daily_limit(db_client: TestClient, user: dict) -> None:
         "status": "limit_reached",
         "reply": chat_router.LIMIT_REPLY,
         "tools_used": [],
+        "sources": [],
+        "safety": "none",
         "messages_left_today": 0,
     }
     other = create_user(db_client)
@@ -156,7 +162,7 @@ def test_pain_reply_always_refers_to_a_professional(db_client: TestClient, user:
     db_client.app.state.llm = ScriptedLLM(LLMReply("Prueba a bajar la carga."))
     body = ask(db_client, user, "Me duele la rodilla al hacer sentadilla")
     assert body["status"] == "ok" and body["reply"].startswith("Prueba a bajar la carga.")
-    assert "physiotherapist" in body["reply"]
+    assert "physiotherapist" in body["reply"] and body["safety"] == "pain"
 
 
 def test_unknown_user_is_404(db_client: TestClient) -> None:

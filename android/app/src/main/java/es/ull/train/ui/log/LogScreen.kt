@@ -497,7 +497,7 @@ private fun ExerciseLogCard(index: Int, e: DraftExercise, actions: WorkoutAction
         }
         if (field != LoadField.NONE && (e.suggestedKg != null || e.lastKg != null)) {
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                e.suggestedKg?.let { Pill("Suggested ${kgText(it, field)}", TrainColors.lime) }
+                e.suggestedKg?.let { Pill("✦ AI suggests ${kgText(it, field)}", TrainColors.ai) }
                 e.lastKg?.let { Pill("Last time ${kgText(it, field)}", TrainColors.textMuted) }
             }
         }

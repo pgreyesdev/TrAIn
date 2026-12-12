@@ -26,7 +26,17 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.ui.graphics.vector.ImageVector
+import es.ull.train.ui.ai.knowledgeTitle
+import es.ull.train.ui.common.AiChip
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -65,8 +75,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Lo que ha usado el agente para una respuesta: herramientas, documentos y regla de seguridad. */
+data class ReplyInfo(
+    val tools: List<String> = emptyList(),
+    val sources: List<String> = emptyList(),
+    val safety: String = "none",
+)
+
 data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
+    /** Por índice de mensaje del asistente en [messages]. */
+    val info: Map<Int, ReplyInfo> = emptyMap(),
     val sending: Boolean = false,
     val notice: String? = null,
     val messagesLeft: Int? = null,
@@ -91,6 +110,7 @@ class ChatViewModel(private val repository: TrainRepository) : ViewModel() {
                         if (r.status == ChatStatus.OK) {
                             it.copy(
                                 messages = it.messages + ChatMessage(ChatRole.ASSISTANT, r.reply),
+                                info = it.info + (it.messages.size to ReplyInfo(r.toolsUsed, r.sources, r.safety)),
                                 sending = false,
                                 messagesLeft = r.messagesLeftToday,
                             )
@@ -122,15 +142,33 @@ private val SUGGESTIONS = listOf(
 )
 
 @Composable
-fun ChatScreen(repository: TrainRepository) {
+fun ChatScreen(
+    repository: TrainRepository,
+    pendingQuestion: String? = null,
+    onPendingConsumed: () -> Unit = {},
+    onOpenAi: () -> Unit = {},
+) {
     val vm: ChatViewModel = viewModel(factory = factory { ChatViewModel(repository) })
     val state by vm.state.collectAsStateWithLifecycle()
     var input by rememberSaveable { mutableStateOf("") }
-    ChatContent(state, input, onInput = { input = it }, onSend = { text -> vm.send(text); input = "" })
+    // Pregunta que llega desde Hoy ("Ask the AI Coach why"): se envía una vez.
+    LaunchedEffect(pendingQuestion) {
+        if (pendingQuestion != null) {
+            vm.send(pendingQuestion)
+            onPendingConsumed()
+        }
+    }
+    ChatContent(state, input, onInput = { input = it }, onSend = { text -> vm.send(text); input = "" }, onOpenAi = onOpenAi)
 }
 
 @Composable
-fun ChatContent(state: ChatUiState, input: String, onInput: (String) -> Unit, onSend: (String) -> Unit) {
+fun ChatContent(
+    state: ChatUiState,
+    input: String,
+    onInput: (String) -> Unit,
+    onSend: (String) -> Unit,
+    onOpenAi: () -> Unit = {},
+) {
     val listState = rememberLazyListState()
     LaunchedEffect(state.messages.size, state.sending) {
         val count = listState.layoutInfo.totalItemsCount
@@ -150,14 +188,22 @@ fun ChatContent(state: ChatUiState, input: String, onInput: (String) -> Unit, on
             }
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("TrAIn Coach", style = MaterialTheme.typography.titleLarge)
+                Text("AI Coach", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "Knows your workouts and recommendations",
+                    "Language model + your data + knowledge base",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            LimitPill(state.messagesLeft)
+            Column(horizontalAlignment = Alignment.End) {
+                LimitPill(state.messagesLeft)
+                Text(
+                    "How it works",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TrainColors.ai,
+                    modifier = Modifier.padding(top = 6.dp).clip(CircleShape).clickable(onClick = onOpenAi).padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
         }
         LazyColumn(
             state = listState,
@@ -175,9 +221,16 @@ fun ChatContent(state: ChatUiState, input: String, onInput: (String) -> Unit, on
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
                         )
+                        Capabilities()
                         Disclaimer(
                             "My answers are general guidance: I don't diagnose or give medical advice. For pain or injury, see a professional.",
                             Modifier.padding(bottom = 16.dp),
+                        )
+                        Text(
+                            "TRY ASKING",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp),
                         )
                         SUGGESTIONS.forEach { s ->
                             Text(
@@ -195,7 +248,7 @@ fun ChatContent(state: ChatUiState, input: String, onInput: (String) -> Unit, on
                     }
                 }
             }
-            items(state.messages) { Bubble(it) }
+            itemsIndexed(state.messages) { i, m -> Bubble(m, state.info[i]) }
             if (state.sending) item { TypingBubble() }
         }
         state.notice?.let {
@@ -266,11 +319,19 @@ private fun LimitPill(left: Int?) {
     Pill(text, color)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Bubble(message: ChatMessage) {
+private fun Bubble(message: ChatMessage, info: ReplyInfo? = null) {
     val mine = message.role == ChatRole.USER
     val shape = if (mine) RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 6.dp)
-    Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+        if (!mine) {
+            Row(Modifier.padding(start = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = TrainColors.ai, modifier = Modifier.size(13.dp))
+                Spacer(Modifier.size(4.dp))
+                Text("AI Coach", style = MaterialTheme.typography.labelMedium, color = TrainColors.ai)
+            }
+        }
         Text(
             message.content,
             style = MaterialTheme.typography.bodyMedium,
@@ -279,8 +340,67 @@ private fun Bubble(message: ChatMessage) {
                 .widthIn(max = 300.dp)
                 .clip(shape)
                 .background(if (mine) TrainColors.lime else TrainColors.surfaceHigh)
+                .then(if (mine) Modifier else Modifier.border(1.dp, TrainColors.ai.copy(alpha = 0.25f), shape))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         )
+        if (info != null) ReplyDetails(info)
+    }
+}
+
+private fun toolLabel(name: String): Pair<ImageVector, String> = when (name) {
+    "get_recommendation" -> Icons.Filled.Insights to "Checked today's recommendation"
+    "get_history" -> Icons.Filled.History to "Read your workout history"
+    "get_progress" -> Icons.Filled.FitnessCenter to "Looked at your progress"
+    else -> Icons.Filled.AutoAwesome to name
+}
+
+/** Debajo de cada respuesta: qué datos consultó el agente, qué documentos y qué regla de seguridad. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReplyDetails(info: ReplyInfo) {
+    val docs = info.sources.map(::knowledgeTitle).distinct()
+    val referral = info.safety in setOf("pain", "medical", "emergency", "self_harm")
+    if (info.tools.isEmpty() && docs.isEmpty() && !referral) return
+    FlowRow(
+        Modifier.widthIn(max = 320.dp).padding(top = 6.dp, start = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (referral) {
+            AiChip(Icons.Filled.HealthAndSafety, "Safety rule: referred to a professional", color = TrainColors.rest)
+        }
+        info.tools.forEach { val (icon, label) = toolLabel(it); AiChip(icon, label) }
+        docs.forEach { AiChip(Icons.AutoMirrored.Filled.MenuBook, it, color = TrainColors.info) }
+    }
+}
+
+/** Qué sabe hacer el agente, en la pantalla vacía del chat. */
+@Composable
+private fun Capabilities() {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(TrainColors.ai.copy(alpha = 0.07f))
+            .border(1.dp, TrainColors.ai.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Capability(Icons.Filled.Insights, "Reads your data", "Calls tools to check your recommendation, history and progress.")
+        Capability(Icons.AutoMirrored.Filled.MenuBook, "Backed by a knowledge base", "Progression, rest, technique, hydration and injuries.")
+        Capability(Icons.Filled.HealthAndSafety, "Safety first", "No diagnoses; for pain it refers you to a professional.")
+    }
+}
+
+@Composable
+private fun Capability(icon: ImageVector, title: String, text: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Icon(icon, contentDescription = null, tint = TrainColors.ai, modifier = Modifier.size(20.dp))
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

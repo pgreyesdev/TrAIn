@@ -29,7 +29,8 @@ android/
         ├── log/                     # Registrar: cuestionario, series, dureza, guardar y deshacer
         ├── routine/                 # T26: editor de la rutina (días, ejercicios, orden, series, reps, RPE) y generar otra
         ├── progress/                # T18: 1RM estimado, carga top o volumen por ejercicio, por periodo
-        ├── chat/                    # chat con el agente (POST /chat)
+        ├── chat/                    # chat con el agente (POST /chat): herramientas, fuentes y regla de seguridad bajo cada respuesta
+        ├── ai/                      # "How TrAIn thinks": los 3 modelos, sus métricas, el agente y las reglas de seguridad
         └── common/                  # estados de carga, errores y formato
 ```
 
@@ -42,6 +43,14 @@ Capturas sin emulador (Robolectric + Roborazzi), con datos de ejemplo:
 ```bash
 ./gradlew testDebugUnitTest -Pscreenshots   # PNG en app/build/screenshots/
 ```
+
+## Funciones inteligentes a la vista
+
+Todo lo que genera la IA lleva el violeta `TrainColors.ai` y la insignia `AiBadge` (`ui/common/Ai.kt`):
+
+- **Hoy:** el estado lleva *Predicted by AI* y la confianza del modelo; la tarjeta *Why this plan?* enseña la explicación, los datos que ha mirado el Motor y un botón *Ask the AI Coach why* que abre el chat con la pregunta ya enviada. Cada carga explica de dónde sale el cambio y, si la ha limitado `tope_seguridad`, lo dice. Tocar una carga también pregunta al agente.
+- **How TrAIn thinks** (`ui/ai/`, desde Hoy, el chat y el perfil): del dato al plan, estado en vivo (`GET /health`), los tres modelos con sus entradas y su métrica frente a la línea base (`docs/evaluacion_motor.md`), el agente (herramientas y base de conocimiento) y las reglas de seguridad.
+- **Chat (pestaña *AI Coach*):** bajo cada respuesta, las herramientas usadas (`tools_used`), los documentos de la base de conocimiento (`sources`) y, si se aplicó, la derivación a un profesional (`safety`).
 
 ## Backend al que apunta
 

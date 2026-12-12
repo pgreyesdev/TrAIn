@@ -429,6 +429,8 @@ Pautas diarias de hidratación y macronutrientes calculadas con `backend/app/rul
   "status": "ok",
   "reply": "Tu última sesión de press banca fue muy exigente (RPE 9,5)...",
   "tools_used": ["get_recommendation", "get_history"],
+  "sources": ["progresion#doble-progresion", "descanso#sueno"],
+  "safety": "none",
   "messages_left_today": 29
 }
 ```
@@ -442,7 +444,7 @@ Pautas diarias de hidratación y macronutrientes calculadas con `backend/app/rul
 | `limit_reached` | Se alcanzó `MAX_MESSAGES_PER_DAY` | 200 |
 | `error` | El proveedor del LLM falló o tardó demasiado | 200 |
 
-Orden de las comprobaciones en el backend real (T20): usuario inexistente → 404; urgencia o autolesión (T19) → `ok` con un texto fijo (112 o 024), sin llamar al LLM y sin gastar mensajes; sin clave → `no_api_key`; límite alcanzado → `limit_reached`; si no, el agente. Solo gastan del límite diario las respuestas `ok` del LLM; un `error` no cuenta. `tools_used` lista las herramientas consultadas (`get_recommendation`, `get_history`, `get_progress`), una vez cada una.
+Orden de las comprobaciones en el backend real (T20): usuario inexistente → 404; urgencia o autolesión (T19) → `ok` con un texto fijo (112 o 024), sin llamar al LLM y sin gastar mensajes; sin clave → `no_api_key`; límite alcanzado → `limit_reached`; si no, el agente. Solo gastan del límite diario las respuestas `ok` del LLM; un `error` no cuenta. `tools_used` lista las herramientas consultadas (`get_recommendation`, `get_history`, `get_progress`), una vez cada una. `sources` lista los fragmentos de la base de conocimiento que recibió el agente (`documento#sección`, vacía si no se llamó al LLM) y `safety` la regla de seguridad que se aplicó al mensaje (`none`, `medical`, `pain`, `emergency` o `self_harm`). La app los enseña debajo de cada respuesta para que se vea qué datos y qué documentos ha usado el agente.
 
 En todos los casos `reply` es un texto en español que la app enseña tal cual (por ejemplo, "El chat no está disponible: falta configurar la clave del asistente."). Así la falta de clave da un mensaje claro en lugar de un error. La app nunca llama al proveedor del LLM: la clave solo vive en el backend.
 

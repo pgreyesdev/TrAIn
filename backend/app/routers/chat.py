@@ -70,9 +70,22 @@ def chat(data: s.ChatRequest, conn: Conn, request: Request) -> s.ChatResponse:
     history = [(m.role, m.content) for m in data.history]
     turn = prepare_turn(data.message, history, today)
 
-    def response(status: s.ChatStatus, reply: str, tools: list[str] | None = None, left: int | None = None):
+    def response(
+        status: s.ChatStatus,
+        reply: str,
+        tools: list[str] | None = None,
+        left: int | None = None,
+        sources: list[str] | None = None,
+    ):
         left = limiter.left(data.user_id, today) if left is None else left
-        return s.ChatResponse(status=status, reply=reply, tools_used=tools or [], messages_left_today=left)
+        return s.ChatResponse(
+            status=status,
+            reply=reply,
+            tools_used=tools or [],
+            sources=sources or [],
+            safety=str(turn.safety.category),
+            messages_left_today=left,
+        )
 
     if turn.fixed_reply:
         log.info("Chat: fixed safety reply (%s)", turn.safety.category)
@@ -94,4 +107,4 @@ def chat(data: s.ChatRequest, conn: Conn, request: Request) -> s.ChatResponse:
         log.warning("Chat failed: %s", exc)
         return response(s.ChatStatus.error, ERROR_REPLY)
     left = limiter.consume(data.user_id, today)
-    return response(s.ChatStatus.ok, result.text, result.tools_used, left)
+    return response(s.ChatStatus.ok, result.text, result.tools_used, left, result.sources)

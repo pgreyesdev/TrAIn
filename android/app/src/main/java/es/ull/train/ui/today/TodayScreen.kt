@@ -22,10 +22,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.TextButton
+import es.ull.train.ui.common.AiBadge
+import es.ull.train.ui.common.AiChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,7 +80,12 @@ import es.ull.train.ui.common.todayLabel
 import es.ull.train.ui.theme.TrainColors
 
 @Composable
-fun TodayScreen(repository: TrainRepository, onStartWorkout: () -> Unit = {}) {
+fun TodayScreen(
+    repository: TrainRepository,
+    onStartWorkout: () -> Unit = {},
+    onAskCoach: (String) -> Unit = {},
+    onOpenAi: () -> Unit = {},
+) {
     val vm: TodayViewModel = viewModel(factory = factory { TodayViewModel(repository) })
     val state by vm.state.collectAsStateWithLifecycle()
     val questionnaire by vm.questionnaire.collectAsStateWithLifecycle()
@@ -76,7 +96,14 @@ fun TodayScreen(repository: TrainRepository, onStartWorkout: () -> Unit = {}) {
         null -> QuestionnaireContent(questionnaire, vm::updateQuestionnaire, vm::requestRecommendation, muscleGroups)
         Loadable.Loading -> LoadingBox()
         is Loadable.Failed -> ErrorBox(rec.message, onRetry = vm::requestRecommendation)
-        is Loadable.Ready -> RecommendationContent(rec.data, onEdit = vm::editQuestionnaire, onStartWorkout = onStartWorkout, nutrition = nutrition)
+        is Loadable.Ready -> RecommendationContent(
+            rec.data,
+            onEdit = vm::editQuestionnaire,
+            onStartWorkout = onStartWorkout,
+            nutrition = nutrition,
+            onAskCoach = onAskCoach,
+            onOpenAi = onOpenAi,
+        )
     }
 }
 
@@ -100,7 +127,7 @@ fun QuestionnaireContent(
             ScreenHeader(
                 eyebrow = todayLabel(),
                 title = "How are you feeling today?",
-                subtitle = "Five quick questions and I'll tell you what's next. Skip any you like.",
+                subtitle = "Five quick questions. The AI Engine uses your answers to plan today. Skip any you like.",
             )
         }
         item { QuestionnaireQuestions(q, onChange, muscleGroups) }
@@ -217,9 +244,13 @@ fun RecommendationContent(
     onEdit: () -> Unit,
     onStartWorkout: () -> Unit = {},
     nutrition: Nutrition? = null,
+    onAskCoach: (String) -> Unit = {},
+    onOpenAi: () -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
 ) {
     LazyColumn(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        state = listState,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -230,15 +261,19 @@ fun RecommendationContent(
             )
         }
         item { StatusHero(rec) }
+        item { WhyCard(rec, onAskCoach) }
         if (rec.loads.isNotEmpty()) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionLabel("Suggested loads", Modifier.weight(1f))
+                    SectionLabel("Suggested loads", Modifier.padding(end = 8.dp))
+                    AiBadge("AI", Modifier.padding(top = 8.dp))
+                    Spacer(Modifier.weight(1f))
                     InfoButton(Help.RPE_TITLE, Help.RPE, Modifier.padding(top = 8.dp), label = "What is RPE?")
                 }
             }
-            items(rec.loads, key = { it.exerciseId }) { LoadRow(it) }
+            items(rec.loads, key = { it.exerciseId }) { LoadRow(it, onAskCoach) }
         }
+        item { HowItWorksCard(onOpenAi) }
         if (nutrition != null) {
             item { SectionLabel("Hydration and nutrition") }
             item { NutritionCard(nutrition, trainingDay = rec.status != DayStatus.REST) }
@@ -286,16 +321,18 @@ private fun StatusHero(rec: Recommendation) {
             .padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(look.color))
+            Spacer(Modifier.size(8.dp))
+            Text(
+                "TODAY'S STATUS",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            AiBadge("Predicted by AI")
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(look.color))
-                    Spacer(Modifier.size(8.dp))
-                    Text(
-                        "TODAY'S STATUS",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 Text(
                     look.label,
                     style = MaterialTheme.typography.displaySmall,
@@ -306,10 +343,100 @@ private fun StatusHero(rec: Recommendation) {
             }
             FatigueGauge(rec.fatigue)
         }
-        Spacer(Modifier.size(16.dp))
+        Spacer(Modifier.size(12.dp))
+        val p = rec.statusProbabilities
+        val confidence = maxOf(p.entrenar, p.suave, p.descansar)
+        Text(
+            "Model confidence ${(confidence * 100).toInt()} %",
+            style = MaterialTheme.typography.labelMedium,
+            color = TrainColors.ai,
+        )
+        Spacer(Modifier.size(8.dp))
         ProbabilityBar(rec)
-        Spacer(Modifier.size(16.dp))
-        Text(rec.explanation, style = MaterialTheme.typography.bodyMedium, color = TrainColors.text)
+    }
+}
+
+/** El porqué de la recomendación: la explicación, los datos que ha mirado el modelo y preguntar al agente. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WhyCard(rec: Recommendation, onAskCoach: (String) -> Unit) {
+    TrainCard(color = TrainColors.ai.copy(alpha = 0.07f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = TrainColors.ai, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("Why this plan?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        }
+        Text(
+            rec.explanation,
+            style = MaterialTheme.typography.bodyMedium,
+            color = TrainColors.text,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Text(
+            "WHAT THE AI LOOKED AT",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            AiChip(Icons.Filled.History, "Your last sessions")
+            AiChip(Icons.Filled.Speed, "Loads, reps and RPE")
+            AiChip(Icons.Filled.Bolt, "Accumulated fatigue")
+            if (rec.questionnaireUsed) {
+                AiChip(Icons.Filled.CheckCircle, "Today's check-in", color = TrainColors.train)
+            } else {
+                AiChip(Icons.AutoMirrored.Filled.HelpOutline, "No check-in today", color = TrainColors.textMuted)
+            }
+        }
+        TextButton(
+            onClick = { onAskCoach(askWhyQuestion(rec)) },
+            modifier = Modifier.padding(top = 6.dp),
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+        ) {
+            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = TrainColors.ai, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("Ask the AI Coach why", color = TrainColors.ai, style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.size(4.dp))
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = TrainColors.ai, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+internal fun askWhyQuestion(rec: Recommendation): String = when (rec.status) {
+    DayStatus.TRAIN -> "Why do you recommend that I train normally today?"
+    DayStatus.LIGHT -> "Why do you recommend an easy session today?"
+    DayStatus.REST -> "Why do you recommend that I rest today?"
+}
+
+/** Acceso a la pantalla que explica el Motor de IA y el agente. */
+@Composable
+private fun HowItWorksCard(onOpenAi: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(
+                Brush.horizontalGradient(listOf(TrainColors.ai.copy(alpha = 0.22f), TrainColors.surface)),
+            )
+            .clickable(onClick = onOpenAi)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(42.dp).clip(CircleShape).background(TrainColors.ai.copy(alpha = 0.25f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Psychology, contentDescription = null, tint = TrainColors.ai)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("How does the AI decide?", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "3 models, their accuracy and the safety rules",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = TrainColors.ai)
     }
 }
 
@@ -373,8 +500,8 @@ private fun ProbabilityBar(rec: Recommendation) {
 }
 
 @Composable
-private fun LoadRow(load: LoadRecommendation) {
-    TrainCard(padding = 14.dp) {
+private fun LoadRow(load: LoadRecommendation, onAskCoach: (String) -> Unit = {}) {
+    TrainCard(padding = 14.dp, modifier = Modifier.clickable { onAskCoach("Why do you suggest ${load.suggestedLoadKg?.let { formatKg(it) + " kg" } ?: "that load"} for ${load.exerciseName} today?") }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(load.exerciseName, style = MaterialTheme.typography.titleMedium)
@@ -397,6 +524,45 @@ private fun LoadRow(load: LoadRecommendation) {
                 )
                 ChangePill(load)
             }
+        }
+        LoadReason(load)
+    }
+}
+
+/** Por qué esa carga: de dónde parte el modelo y si la ha limitado la regla de seguridad. */
+@Composable
+private fun LoadReason(load: LoadRecommendation) {
+    val last = load.lastLoadKg
+    val change = load.changeKg
+    val text = when {
+        last == null -> "First time: no history yet, start light and log your RPE."
+        change == null -> "Not enough recent data to adjust this load."
+        change > 0 -> "Last ${formatKg(last)} kg felt easier than the target RPE, so the model adds ${formatKg(change)} kg."
+        change < 0 -> "Last ${formatKg(last)} kg was harder than planned, so the model lowers it ${formatKg(-change)} kg."
+        else -> "Last ${formatKg(last)} kg was on target: the model keeps it."
+    }
+    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Top) {
+        Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = TrainColors.ai, modifier = Modifier.size(14.dp).padding(top = 2.dp))
+        Spacer(Modifier.size(6.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (load.capped) {
+        Row(
+            Modifier
+                .padding(top = 8.dp)
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.small)
+                .background(TrainColors.light.copy(alpha = 0.10f))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(Icons.Filled.Shield, contentDescription = null, tint = TrainColors.light, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.size(8.dp))
+            Text(
+                "Safety rule: the model wanted a bigger jump, limited to +5 % per session.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TrainColors.text,
+            )
         }
     }
 }

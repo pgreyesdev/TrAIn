@@ -22,6 +22,10 @@ import es.ull.train.data.Recommendation
 import es.ull.train.data.StatusProbabilities
 import es.ull.train.ui.chat.ChatContent
 import es.ull.train.ui.chat.ChatUiState
+import es.ull.train.ui.chat.ReplyInfo
+import es.ull.train.ui.ai.AiContent
+import es.ull.train.data.Health
+import androidx.compose.foundation.lazy.rememberLazyListState
 import es.ull.train.ui.common.Loadable
 import es.ull.train.data.DraftSet
 import es.ull.train.data.Session
@@ -202,27 +206,69 @@ class ScreenshotTest {
                     ChatMessage(
                         ChatRole.ASSISTANT,
                         "In your last two sessions you did 3 × 8 at 80 kg with RPE 7.5, below the target of 8. " +
-                            "You had reps to spare, so the model suggests 82.5 kg.",
+                            "You had reps to spare, so the model suggests 82.5 kg. Keep the same reps and aim for RPE 8.",
                     ),
                 ),
-                messagesLeft = 4,
+                info = mapOf(1 to ReplyInfo(listOf("get_recommendation", "get_history"), listOf("progresion#doble-progresion", "progresion#rpe"))),
+                messagesLeft = 27,
             ),
             "", {}, {},
         )
     }
 
+    @Test
+    fun chatPain() = shot("6b_chat_dolor") {
+        ChatContent(
+            ChatUiState(
+                messages = listOf(
+                    ChatMessage(ChatRole.USER, "My knee hurts when I squat. Should I keep training legs?"),
+                    ChatMessage(
+                        ChatRole.ASSISTANT,
+                        "I can't tell you what's causing it, but don't train through pain. Today you can swap squats for " +
+                            "exercises that don't bother the knee, or lower the load and range.\n\n" +
+                            "If the pain is sharp, doesn't go away in a few days or there is swelling, see a doctor or a physiotherapist.",
+                    ),
+                ),
+                info = mapOf(1 to ReplyInfo(listOf("get_history"), listOf("dolor_lesiones#cuando-parar"), safety = "pain")),
+                messagesLeft = 26,
+            ),
+            "", {}, {},
+        )
+    }
+
+    @Test
+    fun aiScreen() = shot("7_ia_como_funciona") { AiContent(SAMPLE_HEALTH, {}, {}) }
+
+    @Test
+    fun aiModels() = shot("7b_ia_modelos") {
+        AiContent(SAMPLE_HEALTH, {}, {}, rememberLazyListState(initialFirstVisibleItemIndex = 4))
+    }
+
+    @Test
+    fun aiCoach() = shot("7c_ia_agente") {
+        AiContent(SAMPLE_HEALTH, {}, {}, rememberLazyListState(initialFirstVisibleItemIndex = 8))
+    }
+
+    @Test
+    fun recommendationLoads() = shot("2c_hoy_cargas") {
+        RecommendationContent(SAMPLE_REC, onEdit = {}, listState = rememberLazyListState(initialFirstVisibleItemIndex = 3))
+    }
+
     private companion object {
+        val SAMPLE_HEALTH = Health("ok", "1.0", database = true, modelsLoaded = true, modelVersion = "2026.12.10-hgb+hgb+hgb", llmConfigured = true)
+
         val SAMPLE_REC = Recommendation(
             userId = 1, date = "2026-12-06", programDay = 2, status = DayStatus.TRAIN,
             statusProbabilities = StatusProbabilities(0.71, 0.22, 0.07), fatigue = 38.0,
             loads = listOf(
                 LoadRecommendation(1, "Barbell Bench Press", "externa", 3, 8, 8.0, "2026-12-03", 80.0, 2.5, 82.5, false),
+                LoadRecommendation(20, "Barbell Back Squat", "externa", 3, 6, 8.0, "2026-12-03", 100.0, 5.0, 105.0, true),
                 LoadRecommendation(5, "Barbell Row", "externa", 3, 10, 8.0, "2026-12-03", 60.0, 0.0, 60.0, false),
                 LoadRecommendation(8, "Seated Dumbbell Shoulder Press", "externa", 3, 10, 8.5, "2026-12-03", 20.0, -2.0, 18.0, false),
-                LoadRecommendation(12, "Pull-ups", "corporal_lastre", 3, 6, 8.0, "2026-12-03", 10.0, 2.5, 12.5, true),
+                LoadRecommendation(12, "Pull-ups", "corporal_lastre", 3, 6, 8.0, "2026-12-03", 10.0, 0.0, 10.0, false),
             ),
-            explanation = "You can train normally today. Your estimated fatigue is moderate (48/100). We take into account that you slept well. Suggested loads (4 exercises): 2 up, 1 the same and 1 down.",
-            questionnaireUsed = true, modelVersion = "2026.12.01-xgb", generatedAt = "2026-12-06T08:00:00Z",
+            explanation = "You can train normally today. Your estimated fatigue is moderate (38/100). We take into account that you slept well and you have energy. Suggested loads (5 exercises): 2 up, 2 the same and 1 down.",
+            questionnaireUsed = true, modelVersion = "2026.12.10-hgb+hgb+hgb", generatedAt = "2026-12-06T08:00:00Z",
         )
 
         val SAMPLE_PROGRAM = Program(
