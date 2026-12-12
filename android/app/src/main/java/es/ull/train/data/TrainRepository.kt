@@ -108,6 +108,38 @@ class UsersRepository(private val api: TrainApi) {
     suspend fun createUser(user: UserCreate) = apiCall { api.createUser(user) }
 }
 
+/** Inicio de sesión (T25): cada llamada que entra guarda la sesión en [session]. */
+class AuthRepository(private val api: TrainApi, private val session: UserSession) {
+    suspend fun config() = apiCall { api.authConfig() }
+
+    suspend fun login(email: String, password: String) =
+        apiCall { api.login(LoginRequest(email.trim(), password)) }.onSuccess(session::signIn)
+
+    /** Con [profile] crea un usuario nuevo; con [linkUserId], vincula un perfil ya creado. */
+    suspend fun register(email: String, password: String, name: String?, profile: UserCreate?, linkUserId: Long? = null) =
+        apiCall {
+            api.register(RegisterRequest(email.trim(), password, name?.trim()?.ifBlank { null }, profile, linkUserId))
+        }.onSuccess(session::signIn)
+
+    /** Si la cuenta de Google es nueva y no se envía perfil, la respuesta es `needs_profile` (sin entrar). */
+    suspend fun google(idToken: String, profile: UserCreate? = null, linkUserId: Long? = null) =
+        apiCall { api.google(GoogleLoginRequest(idToken, profile, linkUserId)) }
+            .onSuccess { if (!it.needsProfile) session.signIn(it) }
+
+    /** Perfil de la versión anterior de la app que se puede vincular (null si no hay o es de demo). */
+    suspend fun legacyUser(): User? {
+        val id = session.legacyUserId ?: return null
+        val user = apiCall { api.user(id) }.getOrNull() ?: return null
+        if (user.synthetic) session.forgetLegacyUser()
+        return user.takeIf { !it.synthetic }
+    }
+
+    suspend fun signOut() {
+        if (session.token != null) apiCall { api.logout() }
+        session.signOut()
+    }
+}
+
 class ApiError(message: String) : Exception(message)
 
 internal suspend fun <T> apiCall(block: suspend () -> T): Result<T> = try {
@@ -126,6 +158,7 @@ private fun httpMessage(e: HttpException): String {
         runCatching { ApiClient.json.decodeFromString(ErrorResponse.serializer(), it).detail }.getOrNull()
     }
     return detail ?: when (e.code()) {
+        401 -> "Inicia sesión de nuevo."
         404 -> "No encontrado."
         422 -> "Datos no válidos."
         503 -> "El servidor no está disponible ahora."

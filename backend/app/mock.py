@@ -23,7 +23,7 @@ import json
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query, Response, status
+from fastapi import FastAPI, HTTPException, Query, Request, Response, status
 
 from app import schemas as s
 
@@ -48,6 +48,7 @@ TAGS = [
     {"name": "progress", "description": "Evolución por ejercicio (capa 3)"},
     {"name": "nutrition", "description": "Módulo de reglas: hidratación y macronutrientes"},
     {"name": "chat", "description": "Agente conversacional"},
+    {"name": "auth", "description": "Cuentas: correo y contraseña o Google (T25)"},
 ]
 
 
@@ -86,6 +87,8 @@ class MockStore:
         self.programs: dict[int, s.Program] = {}
         self.sessions: dict[int, list[s.Session]] = {}
         self.chat_count: dict[tuple[int, dt.date], int] = {}
+        self.accounts: dict[str, tuple[str, int, str | None]] = {}  # email -> (password, user_id, name)
+        self.tokens: dict[str, str] = {}  # token -> email
         self._next_session_id = 10001
         self._next_set_id = 1000010001
         self.add_user(
@@ -486,6 +489,82 @@ def chat(data: s.ChatRequest) -> s.ChatResponse:
         tools_used=[],
         messages_left_today=MAX_MESSAGES_PER_DAY - used - 1,
     )
+
+
+AUTH_ERRORS = {
+    401: {"model": s.ErrorResponse, "description": "Wrong credentials or invalid token"},
+    404: {"model": s.ErrorResponse, "description": "Not found"},
+    409: {"model": s.ErrorResponse, "description": "Email already registered or user already linked"},
+}
+
+
+def _signed_in(email: str) -> s.AuthResponse:
+    _, user_id, name = store.accounts[email]
+    token = f"mock-{len(store.tokens) + 1}"
+    store.tokens[token] = email
+    return s.AuthResponse(status="ok", token=token, user_id=user_id, email=email, name=name)
+
+
+@app.get("/auth/config", response_model=s.AuthConfig, tags=["auth"])
+def auth_config() -> s.AuthConfig:
+    return s.AuthConfig(google_client_id=None)
+
+
+@app.post(
+    "/auth/register",
+    response_model=s.AuthResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=AUTH_ERRORS,
+    tags=["auth"],
+)
+def auth_register(data: s.RegisterRequest) -> s.AuthResponse:
+    email = data.email.lower()
+    if email in store.accounts:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Ya hay una cuenta con ese correo: inicia sesión")
+    user_id = store.add_user(data.profile).id if data.profile else store.user(data.user_id).id
+    store.accounts[email] = (data.password, user_id, data.name)
+    return _signed_in(email)
+
+
+@app.post("/auth/login", response_model=s.AuthResponse, responses=AUTH_ERRORS, tags=["auth"])
+def auth_login(data: s.LoginRequest) -> s.AuthResponse:
+    email = data.email.lower()
+    if email not in store.accounts or store.accounts[email][0] != data.password:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Correo o contraseña incorrectos")
+    return _signed_in(email)
+
+
+@app.post(
+    "/auth/google",
+    response_model=s.AuthResponse,
+    responses={**AUTH_ERRORS, 503: {"model": s.ErrorResponse, "description": "GOOGLE_CLIENT_ID not set"}},
+    tags=["auth"],
+)
+def auth_google(data: s.GoogleLoginRequest) -> s.AuthResponse:
+    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "El servidor simulado no tiene Google")
+
+
+def _token_email(request: Request) -> str | None:
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    return store.tokens.get(token.strip()) if scheme.lower() == "bearer" else None
+
+
+@app.get("/auth/me", response_model=s.Account, responses=AUTH_ERRORS, tags=["auth"])
+def auth_me(request: Request) -> s.Account:
+    email = _token_email(request)
+    if email is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "Sesión no válida o caducada: inicia sesión de nuevo"
+        )
+    _, user_id, name = store.accounts[email]
+    return s.Account(user_id=user_id, email=email, name=name, has_password=True, has_google=False)
+
+
+@app.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT, response_class=Response, tags=["auth"])
+def auth_logout(request: Request) -> Response:
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    store.tokens.pop(token.strip(), None)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 def main() -> None:

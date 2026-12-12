@@ -104,7 +104,7 @@ Pruebas de `train_datos`: `cd train_datos && pytest tests` (la carga en PostgreS
 
 Contrato de la API (T03): [`docs/api.md`](docs/api.md), modelos en `backend/app/schemas.py` y servidor simulado en `backend/app/mock.py`. JSON con campos en inglés `snake_case` y valores enumerados en español (los de la BD).
 
-Backend base hecho (T13): `backend/app/main.py` con usuarios, programa, sesiones/series, historial y progreso sobre PostgreSQL; la capa 3 se recalcula tras cada `POST /sessions` en `backend/app/derived.py` con `simulador/derivados.py`. Recomendaciones hechas (T14): `backend/app/ml/predictor.py` carga los artefactos de `ml/artifacts/` (`MODELS_DIR`) y construye las variables con las funciones de `ml/features.py` (sin datos del propio día salvo el cuestionario); `backend/app/ml/explain.py` redacta la explicación con plantillas. Pruebas (T15): errores del contrato, casos límite y artefactos del Motor en `backend/tests/` y `ml/tests/`; CI con GitHub Actions (`.github/workflows/tests.yml`: ruff y pytest con PostgreSQL 16). Base de conocimiento y seguridad del agente hechas (T19): `backend/app/agent/` (`knowledge/`, `rag.py` con BM25 sin red, `safety.py`, `prompts.py`, `context.prepare_turn`), ver `docs/T19_base_conocimiento_agente.md`. Agente hecho (T20): `llm.py` (Anthropic/OpenAI con `LLM_PROVIDER`), `tools.py` (`get_recommendation`, `get_history`, `get_progress`, siempre del `user_id` de la petición), `agent.py` (bucle de herramientas) y `routers/chat.py` (límite diario en memoria); pruebas con un LLM simulado, ver `docs/T20_agente_llm.md`. Evaluación del agente preparada (T24): `app/agent/evaluation.py` con las 30 preguntas de `backend/evaluation/questions.json`, comprobaciones automáticas, CSV para la revisión del equipo y tabla comparativa Claude / OpenAI; falta ejecutarla con las claves y revisar, ver `docs/T24_evaluacion_agente.md`. Despliegue preparado en Fly.io (`fly.toml`, etapa `fly` de `backend/Dockerfile` con los modelos, BD en Supabase o Neon por `DATABASE_URL`, claves con `fly secrets set`), ver `docs/despliegue_fly.md`. Pruebas con `TRAIN_TEST_DSN` (BD `*_test`). Detalles en `backend/README.md`.
+Backend base hecho (T13): `backend/app/main.py` con usuarios, programa, sesiones/series, historial y progreso sobre PostgreSQL; la capa 3 se recalcula tras cada `POST /sessions` en `backend/app/derived.py` con `simulador/derivados.py`. Recomendaciones hechas (T14): `backend/app/ml/predictor.py` carga los artefactos de `ml/artifacts/` (`MODELS_DIR`) y construye las variables con las funciones de `ml/features.py` (sin datos del propio día salvo el cuestionario); `backend/app/ml/explain.py` redacta la explicación con plantillas. Pruebas (T15): errores del contrato, casos límite y artefactos del Motor en `backend/tests/` y `ml/tests/`; CI con GitHub Actions (`.github/workflows/tests.yml`: ruff y pytest con PostgreSQL 16). Base de conocimiento y seguridad del agente hechas (T19): `backend/app/agent/` (`knowledge/`, `rag.py` con BM25 sin red, `safety.py`, `prompts.py`, `context.prepare_turn`), ver `docs/T19_base_conocimiento_agente.md`. Agente hecho (T20): `llm.py` (Anthropic/OpenAI con `LLM_PROVIDER`), `tools.py` (`get_recommendation`, `get_history`, `get_progress`, siempre del `user_id` de la petición), `agent.py` (bucle de herramientas) y `routers/chat.py` (límite diario en memoria); pruebas con un LLM simulado, ver `docs/T20_agente_llm.md`. Evaluación del agente preparada (T24): `app/agent/evaluation.py` con las 30 preguntas de `backend/evaluation/questions.json`, comprobaciones automáticas, CSV para la revisión del equipo y tabla comparativa Claude / OpenAI; falta ejecutarla con las claves y revisar, ver `docs/T24_evaluacion_agente.md`. Inicio de sesión hecho (T25): correo y contraseña o Google (`backend/app/auth/`, `/auth/*`, tablas `cuenta` y `token_sesion` creadas al arrancar), los datos de un usuario con cuenta piden su token; los de demo siguen abiertos; ver `docs/T25_inicio_sesion.md`. Despliegue preparado en Fly.io (`fly.toml`, etapa `fly` de `backend/Dockerfile` con los modelos, BD en Supabase o Neon por `DATABASE_URL`, claves con `fly secrets set`), ver `docs/despliegue_fly.md`. Pruebas con `TRAIN_TEST_DSN` (BD `*_test`). Detalles en `backend/README.md`.
 
 Endpoints mínimos:
 - `POST /users`, `GET /users/{id}`
@@ -114,7 +114,8 @@ Endpoints mínimos:
 - `POST /chat` → `{user_id, message, history}` → respuesta del agente
 - `GET /catalog/exercises`, `GET /catalog/muscle-groups`
 - `GET /users/{id}/program` (rutina activa y día que toca), `GET /health`
-- Documentación automática en `/docs`. Usuario de demo fijo (sin login) en el MVP.
+- `/auth/config`, `/auth/register`, `/auth/login`, `/auth/google`, `/auth/me`, `/auth/logout` (T25).
+- Documentación automática en `/docs`. Usuarios de demo sin cuenta para la presentación.
 
 ## Agente conversacional (Pablo)
 
@@ -137,7 +138,7 @@ Endpoints mínimos:
 `rules/nutrition.py`: hidratación y macros según peso, objetivo y actividad. Hecho (T22): `backend/app/rules/nutrition.py`, `GET /users/{id}/nutrition` y tarjeta en Hoy (ver `docs/api.md` §3.7b).
 
 ## Fuera del MVP
-Login y multiusuario real, iOS, Google Play, datos reales o wearables, ajuste fino de LLMs.
+Verificación de correo y recuperación de contraseña, iOS, Google Play, datos reales o wearables, ajuste fino de LLMs.
 
 ## Convenciones
 - Python 3.11+, tipado, `ruff`, `pytest`. Kotlin con version catalog (`libs.versions.toml`).

@@ -293,3 +293,47 @@ data class ChatResponse(
 /** Cuerpo de los errores 4xx/5xx (salvo 422, cuyo `detail` es una lista). */
 @Serializable
 data class ErrorResponse(val detail: String)
+
+// --- Inicio de sesión (T25, docs/api.md §3.10) ---
+
+@Serializable
+data class AuthConfig(@SerialName("google_client_id") val googleClientId: String? = null)
+
+@Serializable
+data class RegisterRequest(
+    val email: String,
+    val password: String,
+    val name: String? = null,
+    val profile: UserCreate? = null,
+    @SerialName("user_id") val userId: Long? = null,
+)
+
+@Serializable
+data class LoginRequest(val email: String, val password: String)
+
+@Serializable
+data class GoogleLoginRequest(
+    @SerialName("id_token") val idToken: String,
+    val profile: UserCreate? = null,
+    @SerialName("user_id") val userId: Long? = null,
+)
+
+@Serializable
+data class AuthResponse(
+    val status: String,
+    val token: String? = null,
+    @SerialName("user_id") val userId: Long? = null,
+    val email: String? = null,
+    val name: String? = null,
+) {
+    val needsProfile get() = status == "needs_profile"
+}
+
+@Serializable
+data class Account(
+    @SerialName("user_id") val userId: Long,
+    val email: String? = null,
+    val name: String? = null,
+    @SerialName("has_password") val hasPassword: Boolean = false,
+    @SerialName("has_google") val hasGoogle: Boolean = false,
+)

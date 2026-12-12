@@ -13,14 +13,16 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, status
+from fastapi import Depends, FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
+from app import auth
 from app import schemas as s
 from app.config import get_settings
 from app.db import create_pool
 from app.ml import predictor
 from app.mock import TAGS
+from app.routers import auth as auth_router
 from app.routers import catalog, chat, nutrition, progress, recommendations, sessions, system, users
 
 log = logging.getLogger("app")
@@ -36,6 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         pool = create_pool(get_settings().database_url)
         pool.open(wait=False)
         app.state.pool = pool
+        auth.ensure_schema_on_start(pool)  # cuenta and token_sesion (T25)
     try:
         yield
     finally:
@@ -65,8 +68,11 @@ def create_app() -> FastAPI:
         openapi_tags=TAGS,
         lifespan=lifespan,
     )
-    for module in (system, catalog, users, sessions, recommendations, progress, nutrition, chat):
+    for module in (system, catalog, auth_router, chat):
         app.include_router(module.router)
+    # Data of a user with an account needs its token (app/auth: authorize).
+    for module in (users, sessions, recommendations, progress, nutrition):
+        app.include_router(module.router, dependencies=[Depends(auth.guard_user)])
 
     @app.exception_handler(Exception)
     async def internal_error(request: Request, exc: Exception) -> JSONResponse:
