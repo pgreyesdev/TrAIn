@@ -271,12 +271,12 @@ def test_new_user_without_history(db_client: TestClient, engine: predictor.Engin
     r = response.json()
     assert r["program_day"] == 1 and r["questionnaire_used"] is False
     assert all(x["suggested_load_kg"] is None and x["last_date"] is None for x in r["loads"])
-    assert "cuestionario" in r["explanation"] and "historial" in r["explanation"]
+    assert "questionnaire" in r["explanation"] and "No history" in r["explanation"]
 
     with_pain = db_client.get(
         f"/users/{user['id']}/recommendations", params={"program_day": 2, "pain": "true", "pain_zone_id": 2}
     ).json()
-    assert with_pain["program_day"] == 2 and "profesional" in with_pain["explanation"]
+    assert with_pain["program_day"] == 2 and "professional" in with_pain["explanation"]
 
     # The first session shows up in the next day's recommendation.
     program, day = first_day(db_client, user["id"])

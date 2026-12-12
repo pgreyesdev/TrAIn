@@ -155,8 +155,8 @@ class ApiContractTest {
         assertEquals("/sessions/10001?user_id=1", req.path)
         assertEquals(2, repo.dataVersion.value)
 
-        respond("""{"detail":"Sesión 10001 no encontrada para el usuario 1"}""", code = 404)
-        assertEquals("Sesión 10001 no encontrada para el usuario 1", repo.deleteSession(saved.id).exceptionOrNull()!!.message)
+        respond("""{"detail":"Session 10001 not found for user 1"}""", code = 404)
+        assertEquals("Session 10001 not found for user 1", repo.deleteSession(saved.id).exceptionOrNull()!!.message)
         assertEquals(2, repo.dataVersion.value)
     }
 

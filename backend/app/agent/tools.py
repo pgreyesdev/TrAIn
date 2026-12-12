@@ -5,8 +5,9 @@
 - ``get_progress``: evolution of one exercise (``rendimiento_ejercicio``).
 
 The user is always the one of the request: the LLM cannot choose another
-``user_id``. Results go back to the LLM as JSON with Spanish keys and labels, the
-same words the system prompt and the app use. A failing tool returns
+``user_id``. Results go back to the LLM as JSON with Spanish keys and labels (the
+words of the database) and English exercise names; the system prompt tells the LLM
+to answer in English. A failing tool returns
 ``{"error": ...}`` instead of breaking the chat (each call runs in a savepoint, so
 a failed query does not abort the request's transaction).
 """
@@ -207,7 +208,7 @@ class ToolBox:
             self.conn,
             """
             SELECT r.tipo, r.ejercicio_id, r.valor_num::float8 AS valor_num, r.clase, r.modelo_version,
-                   r.generado_en, e.nombre_es
+                   r.generado_en, e.nombre_en
             FROM recomendacion r LEFT JOIN ejercicio e ON e.id = r.ejercicio_id
             WHERE r.usuario_id = %s AND r.fecha = %s
             ORDER BY r.id
@@ -227,7 +228,7 @@ class ToolBox:
             "fatiga": None if fatigue is None else round(fatigue, 1),
             "cargas": [
                 {
-                    "ejercicio": r["nombre_es"],
+                    "ejercicio": r["nombre_en"],
                     "carga_sugerida_kg": _round(r["valor_num"], 2),
                     "ultima_sesion": last.get(r["ejercicio_id"]),
                 }
@@ -276,7 +277,7 @@ class ToolBox:
             date_to=self.today,
             limit=HISTORY_MAX_SESSIONS,
         )
-        names = {x.id: x.name for x in self.exercises()}
+        names = {x.id: _name(x) for x in self.exercises()}
         out = []
         for x in sessions:
             by_exercise: dict[int, list[str]] = {}
@@ -316,7 +317,7 @@ class ToolBox:
         )
         points = progress.points
         if not points:
-            return {"ejercicio": ex.name, "dias": days, "sesiones": 0, "puntos": []}
+            return {"ejercicio": _name(ex), "dias": days, "sesiones": 0, "puntos": []}
 
         def point(p: s.ProgressPoint) -> dict[str, Any]:
             return {
@@ -335,7 +336,7 @@ class ToolBox:
             round(last.e1rm - first.e1rm, 1) if last.e1rm is not None and first.e1rm is not None else None
         )
         return {
-            "ejercicio": ex.name,
+            "ejercicio": _name(ex),
             "dias": days,
             "sesiones": len(points),
             "primera": point(first),
@@ -356,7 +357,7 @@ class ToolBox:
         return self._exercises
 
     def find_exercise(self, query: str) -> s.Exercise:
-        """Exercise from a free name ("press banca", "sentadillas"). Among several
+        """Exercise from a free name, in Spanish or English ("press banca", "squat"). Among several
         matches, the ones the user has done win."""
         query = (query or "").strip()
         catalog = self.exercises()
@@ -364,7 +365,7 @@ class ToolBox:
             found = [x for x in catalog if x.id == int(query)]
             if found:
                 return found[0]
-        exact = [x for x in catalog if normalize(x.name) == normalize(query)]
+        exact = [x for x in catalog if normalize(query) in (normalize(x.name), normalize(x.name_en or ""))]
         if exact:
             return exact[0]
         words = set(tokenize(query))
@@ -374,7 +375,7 @@ class ToolBox:
             x for x in catalog if words <= set(tokenize(x.name)) or words <= set(tokenize(x.name_en or ""))
         ]
         if not matches:  # partial: most words in common
-            scored = [(len(words & set(tokenize(x.name))), x) for x in catalog]
+            scored = [(len(words & set(tokenize(f"{x.name} {x.name_en or ''}"))), x) for x in catalog]
             top = max(n for n, _ in scored)
             matches = [x for n, x in scored if top and n == top]
         if len(matches) > 1:
@@ -384,7 +385,7 @@ class ToolBox:
             return matches[0]
         if not matches:
             raise ToolError(f"No hay ningún ejercicio llamado {query!r} en el catálogo de TrAIn.")
-        options = ", ".join(x.name for x in matches[:8])
+        options = ", ".join(_name(x) for x in matches[:8])
         raise ToolError(f"{query!r} puede ser varios ejercicios: {options}. Pregunta cuál o usa el nombre.")
 
     def _done_exercise_ids(self, ids: list[int]) -> set[int]:
@@ -395,6 +396,11 @@ class ToolBox:
             (self.user_id, ids),
         )
         return {r["ejercicio_id"] for r in rows}
+
+
+def _name(exercise: s.Exercise) -> str:
+    """English name (the app is in English), Spanish if the catalog has none."""
+    return exercise.name_en or exercise.name
 
 
 def _parse_date(value: str | None) -> dt.date | None:

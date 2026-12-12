@@ -55,7 +55,7 @@ data class DraftSet(
 enum class LoadField(val label: String?) {
     LOAD("kg"),
     ADDED("+kg"),
-    ASSISTANCE("asist. kg"),
+    ASSISTANCE("assist. kg"),
     NONE(null);
 
     companion object {
@@ -73,11 +73,11 @@ fun isTimed(loadType: String) = loadType == "tiempo"
 /** "82,5" o "82.5" -> 82.5; vacío o no numérico -> null. */
 fun parseNumber(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()
 
-/** 82.5 -> "82,5"; 80.0 -> "80". */
+/** 82.5 -> "82.5"; 80.0 -> "80". */
 fun numberText(value: Double?): String = when {
     value == null -> ""
     value % 1.0 == 0.0 -> value.toLong().toString()
-    else -> value.toString().replace('.', ',')
+    else -> value.toString()
 }
 
 object Workouts {
@@ -141,20 +141,20 @@ object Workouts {
     /** Errores que impiden guardar, en español. Vacío si se puede enviar. */
     fun problems(draft: WorkoutDraft): List<String> {
         val out = mutableListOf<String>()
-        if (draft.doneSets == 0) out += "Marca como hecha al menos una serie."
+        if (draft.doneSets == 0) out += "Mark at least one set as done."
         draft.exercises.forEach { e ->
             val field = LoadField.of(e.loadType)
             e.sets.withIndex().filter { it.value.done }.forEach { (i, s) ->
-                val where = "${e.name}, serie ${i + 1}"
+                val where = "${e.name}, set ${i + 1}"
                 val reps = parseNumber(s.reps)
                 val load = parseNumber(s.load)
                 when {
                     reps == null || reps < 0 || reps % 1.0 != 0.0 ->
-                        out += "$where: faltan ${if (isTimed(e.loadType)) "los segundos" else "las repeticiones"}."
-                    !isTimed(e.loadType) && reps > 100 -> out += "$where: como mucho 100 repeticiones."
-                    field == LoadField.LOAD && load == null -> out += "$where: falta la carga."
-                    load != null && (load < 0 || load > 1000) -> out += "$where: la carga debe estar entre 0 y 1000 kg."
-                    field != LoadField.NONE && s.load.isNotBlank() && load == null -> out += "$where: la carga no es un número."
+                        out += "$where: ${if (isTimed(e.loadType)) "seconds" else "reps"} missing."
+                    !isTimed(e.loadType) && reps > 100 -> out += "$where: 100 reps at most."
+                    field == LoadField.LOAD && load == null -> out += "$where: load missing."
+                    load != null && (load < 0 || load > 1000) -> out += "$where: load must be between 0 and 1000 kg."
+                    field != LoadField.NONE && s.load.isNotBlank() && load == null -> out += "$where: load is not a number."
                 }
             }
         }

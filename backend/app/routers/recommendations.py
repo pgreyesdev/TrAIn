@@ -28,8 +28,8 @@ RESPONSES = {
     503: {"model": s.ErrorResponse, "description": "AI engine not available"},
 }
 NOT_LOADED = (
-    "Los modelos del Motor de IA no están cargados: entrénalos con `python -m ml.train` "
-    "(se guardan en ml/artifacts/) y reinicia el backend."
+    "The AI Engine models are not loaded: train them with `python -m ml.train` "
+    "(they are saved in ml/artifacts/) and restart the backend."
 )
 
 
@@ -60,7 +60,7 @@ def get_recommendations(
     day_number = program_day or program.next_day
     day = next((d for d in program.days if d.day == day_number), None)
     if day is None:
-        raise repo.not_found(f"El programa {program.id} no tiene día {day_number}")
+        raise repo.not_found(f"Program {program.id} has no day {day_number}")
     try:  # same rules as the questionnaire of POST /sessions (pain_zone_id needs pain=true)
         s.Questionnaire(
             sleep=sleep, body=body, energy=energy, extra_activity=extra_activity, pain=pain,
@@ -70,7 +70,7 @@ def get_recommendations(
         raise RequestValidationError(exc.errors(include_url=False, include_context=False)) from exc
     if pain_zone_id is not None:
         if conn.execute("SELECT 1 FROM grupo_muscular WHERE id = %s", (pain_zone_id,)).fetchone() is None:
-            raise repo.not_found(f"Grupo muscular {pain_zone_id} no encontrado")
+            raise repo.not_found(f"Muscle group {pain_zone_id} not found")
 
     answers = {"sleep": sleep, "body": body, "energy": energy, "extra_activity": extra_activity, "pain": pain}
     result = build_recommendation(conn, engine, program, date, day, answers)

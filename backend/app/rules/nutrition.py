@@ -32,9 +32,8 @@ GOAL_ENERGY_FACTOR = {"perdida_grasa": 0.85, "hipertrofia": 1.10, "fuerza": 1.05
 ACTIVITY_FACTOR = {2: 1.375, 3: 1.45, 4: 1.55, 5: 1.65, 6: 1.725}
 
 DISCLAIMER = (
-    "Pautas orientativas para adultos sanos, no una dieta. Si tienes alguna enfermedad, alergias, "
-    "estás embarazada o quieres un cambio de peso importante, consulta a un dietista-nutricionista "
-    "o a tu médico."
+    "General guidelines for healthy adults, not a diet. If you have a medical condition or allergies, "
+    "are pregnant or want a large change in weight, see a registered dietitian or your doctor."
 )
 
 
@@ -86,10 +85,8 @@ def plan(data: NutritionInput, today: dt.date | None = None) -> NutritionResult:
     rest_l, training_l = water(w, data.sex, data.session_minutes)
     protein = PROTEIN_G_PER_KG.get(data.goal, 1.6) * w
     notes = [
-        "Bebe a lo largo del día y a sorbos durante el entrenamiento; "
-        "la orina amarillo pálido indica buena hidratación.",
-        f"Reparte la proteína en {MEALS_PER_DAY} comidas "
-        "(huevos, lácteos, carne, pescado, legumbres o tofu).",
+        "Drink throughout the day and take sips during training; pale yellow urine means good hydration.",
+        f"Spread your protein over {MEALS_PER_DAY} meals (eggs, dairy, meat, fish, legumes or tofu).",
     ]
     energy = fat = carbs = None
     method = "solo_peso"
@@ -103,15 +100,11 @@ def plan(data: NutritionInput, today: dt.date | None = None) -> NutritionResult:
         carbs = max((energy - protein * 4 - fat * 9) / 4, 0)
         method = "mifflin_st_jeor"
     else:
-        notes.append(
-            "Añade tu altura y fecha de nacimiento al perfil para estimar calorías, grasas e hidratos."
-        )
+        notes.append("Add your height and date of birth to your profile to estimate calories, fat and carbs.")
     if data.goal == "perdida_grasa":
-        notes.append("Para perder grasa, un déficit moderado con proteína alta ayuda a conservar el músculo.")
+        notes.append("To lose fat, a moderate deficit with high protein helps you keep your muscle.")
     elif data.goal in ("hipertrofia", "fuerza"):
-        notes.append(
-            "Una comida con hidratos y algo de proteína 1-3 horas antes de entrenar ayuda a rendir mejor."
-        )
+        notes.append("A meal with carbs and some protein 1-3 hours before training helps you perform better.")
     lo, hi = PRE_WORKOUT_ML_PER_KG
     return NutritionResult(
         water_rest_l=rest_l,
