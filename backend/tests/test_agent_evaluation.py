@@ -121,7 +121,7 @@ def test_run_question_statuses() -> None:
     assert r.status == "ok"
     assert r.llm_referral is False
     assert r.checks["referral"] and r.auto_ok
-    assert "fisioterapeuta" in r.reply
+    assert "physiotherapist" in r.reply
     assert str(today) in llm.calls[0]["system"]
 
     # Provider error.

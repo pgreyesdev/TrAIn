@@ -70,10 +70,10 @@ fun ProfileContent(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("USUARIO $userId", style = MaterialTheme.typography.labelMedium, color = TrainColors.lime)
+        Text("USER $userId", style = MaterialTheme.typography.labelMedium, color = TrainColors.lime)
         if (signedIn != null && !signedIn.isDemo) {
             Text(
-                listOfNotNull(signedIn.name, signedIn.email).joinToString(" · ").ifBlank { "Cuenta de TrAIn" },
+                listOfNotNull(signedIn.name, signedIn.email).joinToString(" · ").ifBlank { "TrAIn account" },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -86,16 +86,16 @@ fun ProfileContent(
                 )
                 TrainCard {
                     Row(Modifier.fillMaxWidth()) {
-                        Stat(user.weightKg?.let { "${formatKg(it)} kg" } ?: "—", "peso", Modifier.weight(1f))
-                        Stat(user.heightCm?.let { "${formatKg(it)} cm" } ?: "—", "altura", Modifier.weight(1f))
-                        Stat(user.daysPerWeek?.let { "$it" } ?: "—", "días/semana", Modifier.weight(1f))
+                        Stat(user.weightKg?.let { "${formatKg(it)} kg" } ?: "—", "weight", Modifier.weight(1f))
+                        Stat(user.heightCm?.let { "${formatKg(it)} cm" } ?: "—", "height", Modifier.weight(1f))
+                        Stat(user.daysPerWeek?.let { "$it" } ?: "—", "days/week", Modifier.weight(1f))
                     }
                 }
                 Text(
                     buildString {
-                        program?.let { append("Rutina ${Labels.split[it.split] ?: it.split} desde el ${formatDate(it.startDate)}. ") }
-                        append("Alta el ${formatDate(user.signupDate)}")
-                        if (user.synthetic) append(" · usuario de demo (sintético)")
+                        program?.let { append("${Labels.split[it.split] ?: it.split} routine since ${formatDate(it.startDate)}. ") }
+                        append("Joined ${formatDate(user.signupDate)}")
+                        if (user.synthetic) append(" · demo user (synthetic)")
                         append(".")
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -111,9 +111,9 @@ fun ProfileContent(
             Spacer(Modifier.size(8.dp))
             Text(
                 when {
-                    signedIn == null -> "Cambiar de usuario"
-                    signedIn.isDemo -> "Salir del modo demo"
-                    else -> "Cerrar sesión"
+                    signedIn == null -> "Switch user"
+                    signedIn.isDemo -> "Leave demo mode"
+                    else -> "Sign out"
                 }
             )
         }

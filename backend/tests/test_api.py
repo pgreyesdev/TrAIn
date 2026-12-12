@@ -58,7 +58,7 @@ def test_health_without_database() -> None:
         assert body["status"] == "ok" and body["database"] is False
         response = client.get("/catalog/exercises")
         assert response.status_code == 503
-        assert response.json() == {"detail": "Base de datos no disponible"}
+        assert response.json() == {"detail": "Database not available"}
     app.state.pool.close()
 
 
@@ -114,7 +114,7 @@ def test_catalog(db_client: TestClient) -> None:
     assert len(exercises) == 42
     bench = next(e for e in exercises if e["id"] == 1)
     assert bench["name"] == "Press banca con barra"
-    assert bench["muscle_group"] == {"id": 1, "name": "Pecho"}
+    assert bench["muscle_group"] == {"id": 1, "name": "Chest"}
     assert bench["increment_kg"] == 2.5 and bench["lower_body"] is False
     assert next(e for e in exercises if e["id"] == 13)["lower_body"] is True  # back squat
     # Same catalog as the mock server, except the lower-body flag for calves (catalogo.py rule).
@@ -123,7 +123,7 @@ def test_catalog(db_client: TestClient) -> None:
         assert {k: v for k, v in e.items() if k != "lower_body"} == {
             k: v for k, v in by_id[e["id"]].items() if k != "lower_body"
         }
-    assert db_client.get("/catalog/muscle-groups").json()[0] == {"id": 1, "name": "Pecho"}
+    assert db_client.get("/catalog/muscle-groups").json()[0] == {"id": 1, "name": "Chest"}
 
 
 def test_create_user_builds_program(db_client: TestClient, conn: psycopg.Connection) -> None:
@@ -152,7 +152,7 @@ def test_unknown_user(db_client: TestClient) -> None:
     for url in ("/users/999", "/users/999/program", "/users/999/sessions"):
         response = db_client.get(url)
         assert response.status_code == 404
-        assert response.json() == {"detail": "Usuario 999 no encontrado"}
+        assert response.json() == {"detail": "User 999 not found"}
     assert db_client.get("/users/999/progress", params={"exercise_id": 1}).status_code == 404
     assert db_client.post("/chat", json={"user_id": 999, "message": "hola"}).status_code == 404
 
@@ -213,7 +213,7 @@ def test_session_errors(db_client: TestClient, conn: psycopg.Connection) -> None
     unknown = session_body(user, program, day, "2026-11-30")
     unknown["sets"][0]["exercise_id"] = 99
     response = db_client.post("/sessions", json=unknown)
-    assert response.status_code == 404 and response.json()["detail"] == "Ejercicio 99 no encontrado"
+    assert response.status_code == 404 and response.json()["detail"] == "Exercise 99 not found"
 
     other_program = db_client.get(f"/users/{other['id']}/program").json()["id"]
     assert db_client.post("/sessions", json=body | {"program_id": other_program}).status_code == 404

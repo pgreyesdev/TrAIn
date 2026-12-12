@@ -97,7 +97,7 @@ class LogViewModel(private val repository: TrainRepository) : ViewModel() {
         val draft = _state.value.draft ?: return
         val timed = exercise.loadType == "tiempo"
         val reps = if (timed) 30 else exercise.repsMax ?: 10
-        val new = Workouts.exercise(exercise.id, exercise.name, exercise.loadType, 3, reps, null)
+        val new = Workouts.exercise(exercise.id, exercise.displayName, exercise.loadType, 3, reps, null)
         setDraft(draft.copy(exercises = draft.exercises + new))
     }
 
@@ -138,7 +138,7 @@ class LogViewModel(private val repository: TrainRepository) : ViewModel() {
                     _state.update { it.copy(draft = null, saving = false, finishing = false, saved = session) }
                     refreshProgram()
                 }
-                .onFailure { e -> _state.update { it.copy(saving = false, problems = listOf(e.message ?: "No se pudo guardar.")) } }
+                .onFailure { e -> _state.update { it.copy(saving = false, problems = listOf(e.message ?: "Could not save.")) } }
         }
     }
 
@@ -150,7 +150,7 @@ class LogViewModel(private val repository: TrainRepository) : ViewModel() {
                     _state.update {
                         it.copy(
                             saved = it.saved?.takeIf { s -> s.id != sessionId },
-                            message = "Sesión borrada.",
+                            message = "Session deleted.",
                         )
                     }
                     refreshProgram()

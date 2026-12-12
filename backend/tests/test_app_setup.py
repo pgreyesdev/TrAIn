@@ -92,7 +92,7 @@ def test_starts_without_database_or_models(env: pytest.MonkeyPatch, tmp_path: Pa
             "llm_configured": True,
         }
         response = client.get("/users/1/recommendations")
-        assert response.status_code == 503 and response.json() == {"detail": "Base de datos no disponible"}
+        assert response.status_code == 503 and response.json() == {"detail": "Database not available"}
     assert not hasattr(app.state, "pool")  # the pool the app opened is closed on shutdown
 
 
@@ -105,7 +105,7 @@ def test_engine_not_loaded_messages(tmp_path: Path) -> None:
         predictor.load_engine(tmp_path)
 
 
-def test_unhandled_errors_are_500_with_a_spanish_detail() -> None:
+def test_unhandled_errors_are_500_with_an_english_detail() -> None:
     app = create_app()
 
     @app.get("/boom")
@@ -117,7 +117,7 @@ def test_unhandled_errors_are_500_with_a_spanish_detail() -> None:
     with TestClient(app, raise_server_exceptions=False) as client:
         response = client.get("/boom")
     app.state.pool.close()
-    assert response.status_code == 500 and response.json() == {"detail": "Error interno"}
+    assert response.status_code == 500 and response.json() == {"detail": "Internal error"}
 
 
 @pytest.mark.parametrize(

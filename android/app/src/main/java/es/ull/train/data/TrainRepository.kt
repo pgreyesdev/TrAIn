@@ -147,9 +147,9 @@ internal suspend fun <T> apiCall(block: suspend () -> T): Result<T> = try {
 } catch (e: HttpException) {
     Result.failure(ApiError(httpMessage(e)))
 } catch (e: IOException) {
-    Result.failure(ApiError("No se puede conectar con el servidor. Revisa la conexión."))
+    Result.failure(ApiError("Can't reach the server. Check your connection."))
 } catch (e: SerializationException) {
-    Result.failure(ApiError("Respuesta inesperada del servidor."))
+    Result.failure(ApiError("Unexpected response from the server."))
 }
 
 private fun httpMessage(e: HttpException): String {
@@ -158,10 +158,10 @@ private fun httpMessage(e: HttpException): String {
         runCatching { ApiClient.json.decodeFromString(ErrorResponse.serializer(), it).detail }.getOrNull()
     }
     return detail ?: when (e.code()) {
-        401 -> "Inicia sesión de nuevo."
-        404 -> "No encontrado."
-        422 -> "Datos no válidos."
-        503 -> "El servidor no está disponible ahora."
-        else -> "Error del servidor (${e.code()})."
+        401 -> "Please sign in again."
+        404 -> "Not found."
+        422 -> "Invalid data."
+        503 -> "The server is not available right now."
+        else -> "Server error (${e.code()})."
     }
 }

@@ -147,9 +147,9 @@ fun ProgressContent(
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             ScreenHeader(
-                eyebrow = "Tu evolución",
-                title = "Progreso",
-                subtitle = "Fuerza estimada por ejercicio en tus últimas sesiones.",
+                eyebrow = "Your progress",
+                title = "Progress",
+                subtitle = "Estimated strength per exercise over your latest sessions.",
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
         }
@@ -161,7 +161,7 @@ fun ProgressContent(
                 items(exercises, key = { it.id }) { e ->
                     val on = e.id == selected?.id
                     Text(
-                        e.name,
+                        e.displayName,
                         style = MaterialTheme.typography.labelLarge,
                         color = if (on) TrainColors.onLime else TrainColors.text,
                         modifier = Modifier
@@ -189,9 +189,9 @@ fun ProgressContent(
 
 /** Qué se dibuja (T18). */
 enum class Metric(val label: String, val title: String, val unit: String, val helpTitle: String?, val help: String?) {
-    E1RM("1RM estimado", "1RM ESTIMADO", "kg", Help.E1RM_TITLE, Help.E1RM),
-    TOP("Carga top", "CARGA TOP", "kg", null, null),
-    VOLUME("Volumen", "VOLUMEN", "kg", Help.VOLUME_TITLE, Help.VOLUME);
+    E1RM("Estimated 1RM", "ESTIMATED 1RM", "kg", Help.E1RM_TITLE, Help.E1RM),
+    TOP("Top load", "TOP LOAD", "kg", null, null),
+    VOLUME("Volume", "VOLUME", "kg", Help.VOLUME_TITLE, Help.VOLUME);
 
     fun of(p: ProgressPoint): Double? = when (this) {
         E1RM -> p.e1rm
@@ -202,10 +202,10 @@ enum class Metric(val label: String, val title: String, val unit: String, val he
 
 /** Ventana de tiempo, contada desde la última sesión (los usuarios de demo acaban en el pasado). */
 enum class Range(val label: String, val days: Long?) {
-    M1("1 mes", 31),
-    M3("3 meses", 92),
-    M6("6 meses", 183),
-    ALL("Todo", null),
+    M1("1 month", 31),
+    M3("3 months", 92),
+    M6("6 months", 183),
+    ALL("All", null),
 }
 
 private fun LazyListScope.progressItems(
@@ -221,8 +221,8 @@ private fun LazyListScope.progressItems(
     if (shownMetric == null) {
         item {
             Text(
-                if (progress.points.isEmpty()) "Todavía no hay sesiones con este ejercicio. Regístralas en Registrar y aparecerán aquí."
-                else "Este ejercicio no tiene cargas que dibujar (peso corporal o tiempo).",
+                if (progress.points.isEmpty()) "No sessions with this exercise yet. Log them in the Log tab and they will show up here."
+                else "This exercise has no loads to plot (bodyweight or time).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp),
@@ -254,11 +254,11 @@ private fun LazyListScope.progressItems(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    if (shownMetric.help != null) InfoButton(shownMetric.helpTitle!!, shownMetric.help, label = "¿Qué es?")
+                    if (shownMetric.help != null) InfoButton(shownMetric.helpTitle!!, shownMetric.help, label = "What is it?")
                 }
                 if (values.isEmpty()) {
                     Text(
-                        "No hay sesiones en este periodo.",
+                        "No sessions in this period.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp),
@@ -286,8 +286,8 @@ private fun LazyListScope.progressItems(
                         }
                     }
                     Text(
-                        "Desde el ${shortDate(points.first().date)} · ${values.size} ${if (values.size == 1) "sesión" else "sesiones"}" +
-                            " · máx. ${formatKg(Math.round(values.max() * 10) / 10.0)} kg",
+                        "Since ${shortDate(points.first().date)} · ${values.size} ${if (values.size == 1) "session" else "sessions"}" +
+                            " · max ${formatKg(Math.round(values.max() * 10) / 10.0)} kg",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -302,7 +302,7 @@ private fun LazyListScope.progressItems(
             }
         }
     }
-    item { SectionLabel("Sesiones", Modifier.padding(horizontal = 20.dp)) }
+    item { SectionLabel("Sessions", Modifier.padding(horizontal = 20.dp)) }
     items(inRange.reversed().take(12), key = { it.sessionId }) { pt ->
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),

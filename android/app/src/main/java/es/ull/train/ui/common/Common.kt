@@ -27,7 +27,7 @@ sealed interface Loadable<out T> {
 
 fun <T> Result<T>.toLoadable(): Loadable<T> = fold(
     onSuccess = { Loadable.Ready(it) },
-    onFailure = { Loadable.Failed(it.message ?: "Error desconocido") },
+    onFailure = { Loadable.Failed(it.message ?: "Unknown error") },
 )
 
 @Composable
@@ -43,7 +43,7 @@ fun ErrorBox(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        Button(onClick = onRetry) { Text("Reintentar") }
+        Button(onClick = onRetry) { Text("Retry") }
     }
 }
 
@@ -54,13 +54,13 @@ inline fun <reified VM : ViewModel> factory(crossinline create: () -> VM) =
         override fun <T : ViewModel> create(modelClass: Class<T>): T = create() as T
     }
 
-/** 82.5 -> "82,5"; 80.0 -> "80". */
+/** 82.5 -> "82.5"; 80.0 -> "80". */
 fun formatKg(value: Double): String =
     if (value % 1.0 == 0.0) String.format(Locale.ROOT, "%.0f", value)
-    else String.format(Locale("es", "ES"), "%.1f", value)
+    else String.format(Locale.ROOT, "%.1f", value)
 
-/** "2026-12-06" -> "06/12/2026". */
-fun formatDate(iso: String): String {
-    val parts = iso.take(10).split("-")
-    return if (parts.size == 3) "${parts[2]}/${parts[1]}/${parts[0]}" else iso
-}
+/** "2026-12-06" -> "Dec 6, 2026". */
+fun formatDate(iso: String): String = runCatching {
+    java.time.LocalDate.parse(iso.take(10))
+        .format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH))
+}.getOrDefault(iso)

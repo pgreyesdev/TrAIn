@@ -3,10 +3,10 @@
 The knowledge base is the set of Markdown documents in ``knowledge/`` (Spanish,
 with their title and sources in a front matter block). Each ``## section`` is a
 chunk; an optional ``<!-- claves: ... -->`` line under its heading lists words a
-user may write for it (synonyms, colloquial phrasings), indexed but not shown. A
-question is matched against the chunks with BM25 over accent-free, stemmed
-Spanish words: no embeddings, no external service and no API key, so it runs
-offline, is deterministic and is fast (well under 1 ms per query).
+user may write for it (synonyms, colloquial phrasings, and English words, since the
+app's interface is in English), indexed but not shown. A question is matched
+against the chunks with BM25 over accent-free, stemmed words: no embeddings, no
+external service and no API key, so it runs offline, is deterministic and is fast (well under 1 ms per query).
 
 Try it::
 
@@ -44,6 +44,19 @@ STOPWORDS = frozenset(
     puedo puede debo deberia hacer hago hace mejor bien vale cuanto cuanta cuantos cuantas
     """.split()
 )
+# English function words: the app is in English, so most questions are too. The
+# documents are in Spanish; each section's ``claves`` line also lists English words.
+STOPWORDS_EN = frozenset(
+    """
+    about after again all also am an and any are as at be been before being but by can could did do does
+    doing don dont for from get got had has have having her here hers him his how if in into is it its just
+    me more most my no not now of off on once only or other our out over own same she should so some such
+    than that the their them then there these they this those through to too under until up very was we
+    were what when where which while who why will with would you your yours im ive id ll re ve
+    much many lot lots should shall may might must need want like feel feeling know tell please
+    """.split()
+)
+STOPWORDS = STOPWORDS | STOPWORDS_EN
 
 
 def normalize(text: str) -> str:
@@ -55,7 +68,7 @@ def normalize(text: str) -> str:
 # Inflectional endings, longest first (bajas/bajar -> baj, dormido/dormir -> dorm).
 SUFFIXES = sorted(
     """
-    amientos imientos amiento imiento aciones acion adoras adores ador mente ando iendo
+    amientos imientos amiento imiento aciones acion adoras adores ador mente ando iendo ing
     ados idos adas idas ado ido ada ida ar er ir as es os a e o s
     """.split(),
     key=len,

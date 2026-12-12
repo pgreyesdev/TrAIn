@@ -80,8 +80,8 @@ class LocalUserSession(private val store: KeyValueStore) : UserSession {
     override fun signIn(userId: Long) = set(SignedInUser(userId))
 
     override fun signIn(auth: AuthResponse) {
-        val token = requireNotNull(auth.token) { "Respuesta sin token" }
-        val userId = requireNotNull(auth.userId) { "Respuesta sin usuario" }
+        val token = requireNotNull(auth.token) { "Response without token" }
+        val userId = requireNotNull(auth.userId) { "Response without user" }
         if (userId == legacyUserId) forgetLegacyUser()
         set(SignedInUser(userId, token, auth.email, auth.name))
     }

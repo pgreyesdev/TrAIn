@@ -26,6 +26,7 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Query, Request, Response, status
 
 from app import schemas as s
+from app.i18n import muscle_group_en
 
 CATALOG_CSV = Path(__file__).resolve().parents[2] / "train_datos" / "catalogo" / "ejercicios.csv"
 
@@ -62,7 +63,9 @@ def load_catalog(path: Path = CATALOG_CSV) -> list[s.Exercise]:
                     id=int(row["id"]),
                     name=row["nombre_es"],
                     name_en=row["nombre_en"] or None,
-                    muscle_group=s.MuscleGroup(id=MUSCLE_GROUPS.index(group) + 1, name=group),
+                    muscle_group=s.MuscleGroup(
+                        id=MUSCLE_GROUPS.index(group) + 1, name=muscle_group_en(group)
+                    ),
                     pattern=row["patron"],
                     mechanics=row["mecanica"],
                     equipment=row["equipamiento"],
@@ -227,7 +230,7 @@ def list_exercises() -> list[s.Exercise]:
 
 @app.get("/catalog/muscle-groups", response_model=list[s.MuscleGroup], tags=["catalog"])
 def list_muscle_groups() -> list[s.MuscleGroup]:
-    return [s.MuscleGroup(id=i, name=n) for i, n in enumerate(MUSCLE_GROUPS, start=1)]
+    return [s.MuscleGroup(id=i, name=muscle_group_en(n)) for i, n in enumerate(MUSCLE_GROUPS, start=1)]
 
 
 @app.get("/users", response_model=list[s.UserSummary], tags=["users"])

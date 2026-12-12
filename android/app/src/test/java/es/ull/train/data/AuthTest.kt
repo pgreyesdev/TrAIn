@@ -64,9 +64,9 @@ class AuthTest {
 
     @Test
     fun wrongPasswordShowsBackendMessage() = runTest {
-        respond("""{"detail":"Correo o contraseña incorrectos"}""", code = 401)
+        respond("""{"detail":"Wrong email or password"}""", code = 401)
         val result = AuthRepository(api, session).login("ana@example.com", "mala")
-        assertEquals("Correo o contraseña incorrectos", result.exceptionOrNull()?.message)
+        assertEquals("Wrong email or password", result.exceptionOrNull()?.message)
         assertNull(session.current.value)
         assertEquals(0, unauthorized)
     }
@@ -74,7 +74,7 @@ class AuthTest {
     @Test
     fun expiredTokenSignsOut() = runTest {
         session.signIn(AuthResponse("ok", "abc", 201, "ana@example.com", null))
-        respond("""{"detail":"Inicia sesión para ver los datos de este usuario"}""", code = 401)
+        respond("""{"detail":"Sign in to see this user's data"}""", code = 401)
         val result = TrainRepository(api, 201).user()
         assertTrue(result.isFailure)
         assertEquals(1, unauthorized)
@@ -126,10 +126,10 @@ class AuthTest {
 
     @Test
     fun formValidation() {
-        assertEquals("Escribe un correo válido.", loginProblems("ana", "x"))
+        assertEquals("Enter a valid email.", loginProblems("ana", "x"))
         assertNull(loginProblems("ana@example.com", "x"))
-        assertEquals("La contraseña debe tener al menos 8 caracteres.", registerProblems("ana@example.com", "corta", "corta"))
-        assertEquals("Las contraseñas no coinciden.", registerProblems("ana@example.com", "clave-segura", "otra-clave"))
+        assertEquals("The password must be at least 8 characters long.", registerProblems("ana@example.com", "corta", "corta"))
+        assertEquals("The passwords don't match.", registerProblems("ana@example.com", "clave-segura", "otra-clave"))
         assertNull(registerProblems("ana@example.com", "clave-segura", "clave-segura"))
     }
 }

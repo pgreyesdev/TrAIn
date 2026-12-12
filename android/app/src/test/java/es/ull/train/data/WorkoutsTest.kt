@@ -15,10 +15,10 @@ class WorkoutsTest {
             ProgramDay(
                 2,
                 listOf(
-                    ProgramExercise(2, 9, "Dominadas", "corporal_lastre", 3, 6, 8.0),
-                    ProgramExercise(1, 1, "Press banca con barra", "externa", 2, 8, 8.0),
-                    ProgramExercise(3, 42, "Plancha", "tiempo", 2, 45, null),
-                    ProgramExercise(4, 40, "Elevaciones de piernas", "corporal", 1, 12, null),
+                    ProgramExercise(2, 9, "Pull-ups", "corporal_lastre", 3, 6, 8.0),
+                    ProgramExercise(1, 1, "Barbell Bench Press", "externa", 2, 8, 8.0),
+                    ProgramExercise(3, 42, "Plank", "tiempo", 2, 45, null),
+                    ProgramExercise(4, 40, "Hanging Leg Raises", "corporal", 1, 12, null),
                 ),
             ),
         ),
@@ -27,8 +27,8 @@ class WorkoutsTest {
         userId = 7, date = "2026-12-06", programDay = 2, status = DayStatus.TRAIN,
         statusProbabilities = StatusProbabilities(0.8, 0.15, 0.05), fatigue = 30.0,
         loads = listOf(
-            LoadRecommendation(1, "Press banca con barra", "externa", 2, 8, 8.0, "2026-12-03", 80.0, 2.5, 82.5, false),
-            LoadRecommendation(9, "Dominadas", "corporal_lastre", 3, 6, 8.0, "2026-12-03", 5.0, null, null, false),
+            LoadRecommendation(1, "Barbell Bench Press", "externa", 2, 8, 8.0, "2026-12-03", 80.0, 2.5, 82.5, false),
+            LoadRecommendation(9, "Pull-ups", "corporal_lastre", 3, 6, 8.0, "2026-12-03", 5.0, null, null, false),
         ),
         explanation = "", questionnaireUsed = false, modelVersion = "x", generatedAt = "2026-12-06T08:00:00Z",
     )
@@ -43,7 +43,7 @@ class WorkoutsTest {
         assertEquals(2, d.programDay)
         assertEquals(listOf(1, 9, 42, 40), d.exercises.map { it.exerciseId })
         val bench = d.exercises[0]
-        assertEquals(listOf("82,5", "82,5"), bench.sets.map { it.load })
+        assertEquals(listOf("82.5", "82.5"), bench.sets.map { it.load })
         assertEquals("8", bench.sets[0].reps)
         // Sin sugerencia, la última carga; sin carga en peso corporal o tiempo.
         assertEquals("5", d.exercises[1].sets[0].load)
@@ -55,7 +55,7 @@ class WorkoutsTest {
 
     @Test
     fun nothingDoneCannotBeSaved() {
-        assertEquals(listOf("Marca como hecha al menos una serie."), Workouts.problems(started()))
+        assertEquals(listOf("Mark at least one set as done."), Workouts.problems(started()))
     }
 
     @Test
@@ -67,7 +67,7 @@ class WorkoutsTest {
             },
         )
         assertEquals(
-            listOf("Press banca con barra, serie 1: falta la carga.", "Press banca con barra, serie 2: faltan las repeticiones."),
+            listOf("Barbell Bench Press, set 1: load missing.", "Barbell Bench Press, set 2: reps missing."),
             Workouts.problems(bad),
         )
     }
@@ -109,7 +109,7 @@ class WorkoutsTest {
         assertEquals(82.5, parseNumber("82,5")!!, 0.0)
         assertEquals(82.5, parseNumber(" 82.5 ")!!, 0.0)
         assertNull(parseNumber(""))
-        assertEquals("82,5", numberText(82.5))
+        assertEquals("82.5", numberText(82.5))
         assertEquals("80", numberText(80.0))
     }
 }
