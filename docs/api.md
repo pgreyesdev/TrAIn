@@ -1,6 +1,6 @@
 # Contrato de la API app ↔ backend (T03)
 
-Versión **1.1.0** · 06/12/2026 · Pablo (+ Sergio para revisar). 1.1.0 añade `GET /users` y `DELETE /sessions/{session_id}` (T17); 1.2.0, `GET /users/{user_id}/nutrition` (T22).
+Versión **1.1.0** · 06/12/2026 · Pablo (+ Sergio para revisar). 1.1.0 añade `GET /users` y `DELETE /sessions/{session_id}` (T17); 1.2.0, `GET /users/{user_id}/nutrition` (T22); 1.3.0, inicio de sesión con correo o Google (`/auth/*`, T25, §3.10).
 
 Este documento fija cómo se hablan la app Android y el backend para que ambos se desarrollen en paralelo (T13–T14 en el backend, T16–T18 y T21 en la app).
 
@@ -32,6 +32,7 @@ Si este documento y `schemas.py` no coinciden, manda `schemas.py`, y hay que cor
 
 | Código | Cuándo | Cuerpo |
 | --- | --- | --- |
+| 401 | Sin sesión o con un token que no es el de la cuenta del usuario (§3.10); correo o contraseña incorrectos | `{"detail": "Inicia sesión para ver los datos de este usuario"}` |
 | 404 | Usuario, ejercicio o recurso inexistente | `{"detail": "Usuario 999 no encontrado"}` |
 | 409 | Conflicto al guardar (p. ej. sesión duplicada), si el backend lo detecta | `{"detail": "..."}` |
 | 422 | Petición que no cumple el contrato | Formato estándar de FastAPI: `{"detail": [{"loc": [...], "msg": "...", "type": "..."}]}` |
@@ -58,6 +59,9 @@ Si este documento y `schemas.py` no coinciden, manda `schemas.py`, y hay que cor
 | GET | `/users/{user_id}/progress` | Progreso | Sergio |
 | GET | `/users/{user_id}/nutrition` | Hoy (hidratación y macros) | Adrián |
 | POST | `/chat` | Chat | Pablo |
+| GET | `/auth/config` | inicio de sesión | Pablo |
+| POST | `/auth/register`, `/auth/login`, `/auth/google` | inicio de sesión | Pablo |
+| GET | `/auth/me` · POST `/auth/logout` | perfil | Pablo |
 
 Añadidos respecto a la lista mínima de `CLAUDE.md`: `/health`, `/catalog/muscle-groups` y `/users/{user_id}/program` (la pantalla Registrar necesita los ejercicios del día de rutina antes de que haya recomendación).
 
@@ -403,6 +407,22 @@ Orden de las comprobaciones en el backend real (T20): usuario inexistente → 40
 
 En todos los casos `reply` es un texto en español que la app enseña tal cual (por ejemplo, "El chat no está disponible: falta configurar la clave del asistente."). Así la falta de clave da un mensaje claro en lugar de un error. La app nunca llama al proveedor del LLM: la clave solo vive en el backend.
 
+### 3.10 Inicio de sesión (`/auth/*`, T25)
+
+Cada cuenta (tabla `cuenta`, creada por la API al arrancar desde `backend/app/auth/schema.sql`) está unida a un `usuario`. Se entra con correo y contraseña o con Google. Las respuestas de `register`, `login` y `google` son un `AuthResponse`:
+
+```json
+{"status": "ok", "token": "…", "user_id": 201, "email": "ana@example.com", "name": "Ana"}
+```
+
+- `GET /auth/config` → `{"google_client_id": "….apps.googleusercontent.com"}` o `null` si el servidor no tiene `GOOGLE_CLIENT_ID` (la app oculta el botón de Google).
+- `POST /auth/register` `{email, password (8–128), name?, profile | user_id}` → 201. `profile` es un `UserCreate` (crea el usuario y su rutina); `user_id` vincula un perfil creado en la app antes del login (no sintético y sin cuenta). 409 si el correo ya tiene cuenta.
+- `POST /auth/login` `{email, password}` → 200, o 401 `Correo o contraseña incorrectos`.
+- `POST /auth/google` `{id_token, profile? | user_id?}`: el `id_token` lo da Credential Manager en Android. El backend comprueba firma, caducidad, emisor y audiencia (`GOOGLE_CLIENT_ID`). Si la cuenta de Google es nueva y no se envía perfil → `status: "needs_profile"` (sin token) con el correo y el nombre de Google; la app pide el perfil y repite la llamada con `profile`. Si ya hay una cuenta de correo con el mismo correo verificado, se le añade Google. 503 si Google no está configurado.
+- `GET /auth/me` (con token) → `Account` `{user_id, email, name, has_password, has_google}`. `POST /auth/logout` revoca el token (204).
+
+El token va en `Authorization: Bearer <token>` y caduca a los 90 días. **Regla de acceso:** los datos de un usuario con cuenta (`/users/{id}/…`, `POST /sessions`, `DELETE /sessions/{id}?user_id=`, `POST /chat`) piden el token de esa cuenta (si no, 401). Los usuarios sin cuenta, como los 200 de demo, siguen abiertos para la presentación.
+
 ## 4. Flujos de la app
 
 **Hoy**
@@ -410,7 +430,7 @@ En todos los casos `reply` es un texto en español que la app enseña tal cual (
 2. Cuestionario en la app.
 3. `GET /users/{id}/recommendations?...` con las respuestas → estado, fatiga y carga sugerida por ejercicio.
 
-**Inicio**: sin usuario guardado, `GET /users` para elegir uno o `POST /users` para crear un perfil.
+**Inicio** (T25): sin sesión, pantalla de entrar. Correo y contraseña (`/auth/login`), crear cuenta (`/auth/register` con el perfil) o Google (`/auth/google`; con `needs_profile`, pide el perfil y repite). También se puede probar un usuario de demo (`GET /users`, solo los sintéticos). El token se guarda en el móvil y va en todas las peticiones.
 
 **Registrar**
 1. Ejercicios del día desde `program.days[next_day]` (o desde la recomendación, que ya trae las cargas sugeridas para rellenar las series).

@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
         val app = application as TrainApplication
         setContent {
             TrainTheme {
-                TrainRoot(app.session, app.users, app::repositoryFor)
+                TrainRoot(app.session, app.auth, app.users, app::repositoryFor)
             }
         }
     }

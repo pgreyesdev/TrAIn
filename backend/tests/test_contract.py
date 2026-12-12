@@ -28,6 +28,12 @@ EXPECTED_ROUTES = {
     ("GET", "/users/{user_id}/progress"),
     ("GET", "/users/{user_id}/nutrition"),
     ("POST", "/chat"),
+    ("GET", "/auth/config"),
+    ("POST", "/auth/register"),
+    ("POST", "/auth/login"),
+    ("POST", "/auth/google"),
+    ("GET", "/auth/me"),
+    ("POST", "/auth/logout"),
 }
 
 
