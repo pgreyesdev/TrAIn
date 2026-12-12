@@ -111,7 +111,7 @@ fun RpePicker(value: Double?, onChange: (Double?) -> Unit, modifier: Modifier = 
             )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("Sin anotar") }, onClick = { onChange(null); open = false })
+            DropdownMenuItem(text = { Text("Not set") }, onClick = { onChange(null); open = false })
             RPE_VALUES.forEach { rpe ->
                 DropdownMenuItem(
                     text = { Text("RPE ${formatKg(rpe)}  ·  ${rpeHint(rpe)}") },
@@ -124,11 +124,11 @@ fun RpePicker(value: Double?, onChange: (Double?) -> Unit, modifier: Modifier = 
 
 /** Repeticiones en reserva aproximadas, para quien no esté acostumbrado al RPE. */
 fun rpeHint(rpe: Double): String = when {
-    rpe >= 10.0 -> "al fallo"
-    rpe >= 9.5 -> "quizá 1 más"
+    rpe >= 10.0 -> "to failure"
+    rpe >= 9.5 -> "maybe 1 more"
     else -> {
         val rir = 10 - rpe
-        if (rir % 1.0 == 0.0) "${rir.toInt()} en reserva" else "${rir.toInt()}-${rir.toInt() + 1} en reserva"
+        if (rir % 1.0 == 0.0) "${rir.toInt()} in reserve" else "${rir.toInt()}-${rir.toInt() + 1} in reserve"
     }
 }
 
@@ -167,7 +167,7 @@ fun ConfirmDialog(
                 Text(confirm, color = if (destructive) TrainColors.rest else TrainColors.lime)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = TrainColors.text) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = TrainColors.text) } },
     )
 }
 
@@ -198,22 +198,22 @@ fun ProfileButton(action: ProfileAction, modifier: Modifier = Modifier) {
 
 /** Etiquetas de los valores enumerados del backend. */
 object Labels {
-    val level = mapOf("principiante" to "Principiante", "intermedio" to "Intermedio", "avanzado" to "Avanzado")
+    val level = mapOf("principiante" to "Beginner", "intermedio" to "Intermediate", "avanzado" to "Advanced")
     val goal = mapOf(
-        "fuerza" to "Fuerza",
-        "hipertrofia" to "Hipertrofia",
-        "mantenimiento" to "Mantenimiento",
-        "perdida_grasa" to "Pérdida de grasa",
+        "fuerza" to "Strength",
+        "hipertrofia" to "Hypertrophy",
+        "mantenimiento" to "Maintenance",
+        "perdida_grasa" to "Fat loss",
     )
-    val sex = mapOf("H" to "Hombre", "M" to "Mujer", "otro" to "Otro")
+    val sex = mapOf("H" to "Male", "M" to "Female", "otro" to "Other")
     val split = mapOf(
         "full_body" to "Full body",
-        "torso_pierna" to "Torso / pierna",
-        "ppl" to "Empuje / tirón / pierna",
-        "weider" to "Weider",
-        "otro" to "Otra",
+        "torso_pierna" to "Upper / lower",
+        "ppl" to "Push / pull / legs",
+        "weider" to "Bro split",
+        "otro" to "Other",
     )
-    val hardness = listOf(1 to "Fácil", 2 to "Moderada", 3 to "Dura", 4 to "Al límite")
+    val hardness = listOf(1 to "Easy", 2 to "Moderate", 3 to "Hard", 4 to "All-out")
 }
 
 
@@ -241,29 +241,29 @@ fun InfoButton(title: String, text: String, modifier: Modifier = Modifier, label
             containerColor = TrainColors.surfaceHigh,
             title = { Text(title) },
             text = { Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Entendido", color = TrainColors.lime) } },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Got it", color = TrainColors.lime) } },
         )
     }
 }
 
 /** Textos de ayuda para principiantes. */
 object Help {
-    const val RPE_TITLE = "¿Qué es el RPE?"
-    const val RPE = "El RPE (esfuerzo percibido) mide lo dura que ha sido una serie, de 6 a 10:\n\n" +
-        "• 10: no podías hacer ni una repetición más (al fallo).\n" +
-        "• 9: te quedaba 1 repetición.\n" +
-        "• 8: te quedaban 2.\n" +
-        "• 7: te quedaban 3.\n" +
-        "• 6: te quedaban 4 o más.\n\n" +
-        "Los medios puntos (8,5) son para cuando dudas entre dos. Anotarlo ayuda al Motor de IA a ajustar tus cargas; si no lo sabes, déjalo en blanco."
-    const val E1RM_TITLE = "¿Qué es el 1RM estimado?"
-    const val E1RM = "El 1RM es el peso máximo que podrías levantar una sola vez. No hace falta probarlo: la app lo " +
-        "estima con tu mejor serie de cada sesión (carga, repeticiones y RPE), con la fórmula de Epley.\n\n" +
-        "Sirve para comparar sesiones aunque cambies de carga o de repeticiones: si sube, te estás haciendo más fuerte. " +
-        "Es una estimación orientativa, no un objetivo para levantar."
-    const val VOLUME_TITLE = "¿Qué es el volumen?"
-    const val VOLUME = "El volumen es la suma de carga × repeticiones de todas las series efectivas del ejercicio en la sesión. " +
-        "Indica cuánto trabajo total has hecho."
+    const val RPE_TITLE = "What is RPE?"
+    const val RPE = "RPE (rate of perceived exertion) measures how hard a set was, from 6 to 10:\n\n" +
+        "• 10: you couldn't do a single rep more (failure).\n" +
+        "• 9: you had 1 rep left.\n" +
+        "• 8: you had 2 left.\n" +
+        "• 7: you had 3 left.\n" +
+        "• 6: you had 4 or more left.\n\n" +
+        "Half points (8.5) are for when you are unsure between two. Logging it helps the AI Engine adjust your loads; if you don't know, leave it blank."
+    const val E1RM_TITLE = "What is the estimated 1RM?"
+    const val E1RM = "Your 1RM is the heaviest weight you could lift once. You don't need to test it: the app " +
+        "estimates it from your best set of each session (load, reps and RPE) with the Epley formula.\n\n" +
+        "It lets you compare sessions even if you change the load or the reps: if it goes up, you are getting stronger. " +
+        "It is a rough estimate, not a weight to attempt."
+    const val VOLUME_TITLE = "What is volume?"
+    const val VOLUME = "Volume is the sum of load × reps over all working sets of the exercise in the session. " +
+        "It shows how much total work you did."
 }
 
 /** Aviso visible de que las recomendaciones son orientativas. */

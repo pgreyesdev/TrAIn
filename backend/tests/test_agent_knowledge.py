@@ -55,10 +55,31 @@ RETRIEVAL_CASES = [
     ("¿por qué me bajas el press banca?", "como_funciona_train#carga-sugerida-por-ejercicio"),
     ("¿para qué sirve el cuestionario?", "como_funciona_train#el-cuestionario-del-dia"),
     ("¿cómo calculáis el 1RM?", "como_funciona_train#progreso-y-1rm-estimado"),
+    # English: the app's interface is in English (keywords in each section's claves line).
+    ("how long should I rest between sets?", "descanso#descanso-entre-series"),
+    ("how many days a week should I train?", "descanso#descanso-entre-sesiones"),
+    ("should I train when sore?", "descanso#agujetas"),
+    ("what is RPE?", "progresion#rpe-y-repeticiones-en-reserva-rir"),
+    ("I'm stuck on my deadlift, not progressing", "progresion#estancamiento"),
+    ("how do I warm up?", "tecnica#calentamiento"),
+    ("how much water should I drink?", "hidratacion_nutricion#cuanta-agua-beber-al-dia"),
+    ("how much protein do I need?", "hidratacion_nutricion#proteina"),
+    ("my knee hurts when I squat", "dolor_lesiones#que-hacer-si-algo-duele-durante-el-entrenamiento"),
+    ("why should I rest today?", "como_funciona_train#estado-del-dia-entrenar-suave-o-descansar"),
+    ("what does fatigue 70 mean?", "como_funciona_train#fatiga-de-0-a-100"),
+    ("why did you lower my bench press?", "como_funciona_train#carga-sugerida-por-ejercicio"),
 ]
 # Retrieval only filters questions that share no words with the knowledge base;
 # keeping the agent on topic is a rule of the system prompt (prompts.py).
-OFF_TOPIC = ["¿cuál es la capital de Francia?", "escribe un poema sobre el mar", "hola", "¡gracias!"]
+OFF_TOPIC = [
+    "¿cuál es la capital de Francia?",
+    "escribe un poema sobre el mar",
+    "hola",
+    "¡gracias!",
+    "what is the capital of France?",
+    "hello",
+    "thanks!",
+]
 
 
 @pytest.fixture(scope="module")
@@ -166,6 +187,6 @@ def test_cli(capsys):
     rag.main(["escribe un poema"])
     assert "sin fragmentos" in capsys.readouterr().out
     rag.main(["--prompt", "¿qué es el RPE?"])
-    assert "## Base de conocimiento" in capsys.readouterr().out
+    assert "## Knowledge base" in capsys.readouterr().out
     rag.main(["--prompt", "me duele el pecho"])
     assert "112" in capsys.readouterr().out

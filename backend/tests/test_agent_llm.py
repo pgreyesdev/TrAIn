@@ -297,8 +297,8 @@ def test_agent_adds_the_referral_on_pain() -> None:
     message = "Me duele el hombro al hacer press militar, ¿sigo?"
     llm = ScriptedLLM(LLMReply("Baja la carga y cuida la técnica."))
     result = agent.answer(llm, prepare_turn(message), message, [], FakeToolBox())
-    assert result.text.startswith("Baja la carga") and "fisioterapeut" in result.text
-    assert "Aviso de seguridad" in llm.calls[0]["system"]
+    assert result.text.startswith("Baja la carga") and "physiotherapist" in result.text
+    assert "Safety note" in llm.calls[0]["system"]
 
 
 def test_tool_definitions() -> None:

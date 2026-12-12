@@ -151,7 +151,7 @@ def test_catalog(client: TestClient) -> None:
     exercises = client.get("/catalog/exercises").json()
     assert len(exercises) == 42
     bench = next(e for e in exercises if e["id"] == 1)
-    assert bench["muscle_group"] == {"id": 1, "name": "Pecho"}
+    assert bench["muscle_group"] == {"id": 1, "name": "Chest"}
     assert bench["lower_body"] is False
     groups = client.get("/catalog/muscle-groups").json()
     assert len(groups) == 7

@@ -59,7 +59,10 @@ data class Exercise(
     @SerialName("reps_max") val repsMax: Int? = null,
     @SerialName("lower_body") val lowerBody: Boolean,
     @SerialName("in_load_model") val inLoadModel: Boolean,
-)
+) {
+    /** English name for the UI (the app is in English); Spanish if the backend has none. */
+    val displayName: String get() = nameEn ?: name
+}
 
 @Serializable
 data class User(

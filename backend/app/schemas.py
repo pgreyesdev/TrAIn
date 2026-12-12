@@ -128,7 +128,7 @@ class ApiModel(BaseModel):
 class ErrorResponse(ApiModel):
     """Body of every 4xx/5xx error except 422 (FastAPI validation format)."""
 
-    detail: str = Field(examples=["Usuario 999 no encontrado"])
+    detail: str = Field(examples=["User 999 not found"])
 
 
 class Health(ApiModel):
@@ -147,7 +147,7 @@ class Health(ApiModel):
 
 class MuscleGroup(ApiModel):
     id: int
-    name: str = Field(examples=["Pecho"])
+    name: str = Field(description="English name", examples=["Chest"])
 
 
 class Exercise(ApiModel):
@@ -218,7 +218,7 @@ class UserSummary(ApiModel):
 class ProgramExercise(ApiModel):
     order: int = Field(examples=[1])
     exercise_id: int = Field(examples=[1])
-    exercise_name: str = Field(examples=["Press banca con barra"])
+    exercise_name: str = Field(description="English name (nombre_en)", examples=["Barbell Bench Press"])
     load_type: LoadType
     target_sets: int = Field(examples=[3])
     target_reps: int | None = Field(description="Seconds when load_type is 'tiempo'", examples=[8])
@@ -336,7 +336,7 @@ class StatusProbabilities(ApiModel):
 
 class LoadRecommendation(ApiModel):
     exercise_id: int = Field(examples=[1])
-    exercise_name: str = Field(examples=["Press banca con barra"])
+    exercise_name: str = Field(description="English name (nombre_en)", examples=["Barbell Bench Press"])
     load_type: LoadType
     target_sets: int = Field(examples=[3])
     target_reps: int | None = Field(examples=[8])
@@ -364,7 +364,7 @@ class Recommendation(ApiModel):
     loads: list[LoadRecommendation]
     explanation: str = Field(
         max_length=500,
-        examples=["Has dormido bien y tu fatiga es moderada: puedes entrenar con normalidad."],
+        examples=["You can train normally today. Your estimated fatigue is moderate (48/100)."],
     )
     questionnaire_used: bool
     model_version: str = Field(examples=["2026.12.01-xgb"])
@@ -438,7 +438,7 @@ class ChatRequest(ApiModel):
 
 class ChatResponse(ApiModel):
     status: ChatStatus
-    reply: str = Field(description="Always a Spanish text the app can show as is")
+    reply: str = Field(description="Always an English text the app can show as is")
     tools_used: list[str] = Field(default_factory=list, examples=[["get_recommendation"]])
     messages_left_today: int = Field(ge=0, examples=[29])
 

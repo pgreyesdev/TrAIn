@@ -52,9 +52,9 @@ import es.ull.train.ui.today.TodayScreen
 
 /** Pestañas de la barra inferior (CLAUDE.md: Hoy, Registrar, Progreso, Chat). */
 enum class Tab(val route: String, val label: String, val icon: ImageVector) {
-    TODAY("hoy", "Hoy", Icons.Filled.Today),
-    LOG("registrar", "Registrar", Icons.Filled.EditNote),
-    PROGRESS("progreso", "Progreso", Icons.Filled.ShowChart),
+    TODAY("hoy", "Today", Icons.Filled.Today),
+    LOG("registrar", "Log", Icons.Filled.EditNote),
+    PROGRESS("progreso", "Progress", Icons.Filled.ShowChart),
     CHAT("chat", "Chat", Icons.AutoMirrored.Filled.Chat),
 }
 

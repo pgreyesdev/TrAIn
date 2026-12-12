@@ -12,14 +12,14 @@ sources:
 # Progresión de cargas y esfuerzo
 
 ## Sobrecarga progresiva
-<!-- claves: progresar, progresión, subir peso, mejorar, aumentar carga, principiante, avanzado -->
+<!-- claves: progresar, progresión, subir peso, mejorar, aumentar carga, principiante, avanzado, progress, progression, progressive overload, add weight, improve, increase load, beginner, advanced -->
 
 Para seguir ganando fuerza y masa muscular, el estímulo tiene que aumentar poco a poco: más carga, más repeticiones con la misma carga o más series. Es el principio de sobrecarga progresiva. No hace falta subir peso en cada sesión: lo importante es que, semana a semana, el trabajo vaya aumentando de forma sostenible y con buena técnica.
 
 Los principiantes progresan rápido y a menudo pueden subir carga casi cada semana. Con la experiencia, las subidas se hacen más pequeñas y espaciadas, y estancarse unas semanas en un ejercicio es normal.
 
 ## RPE y repeticiones en reserva (RIR)
-<!-- claves: rpe, rir, esfuerzo, escala, qué es, repeticiones en reserva, fallo, al fallo -->
+<!-- claves: rpe, rir, esfuerzo, escala, qué es, repeticiones en reserva, fallo, al fallo, rpe, rir, effort, scale, what is, reps in reserve, failure, to failure -->
 
 El RPE (esfuerzo percibido) mide lo dura que ha sido una serie. En TrAIn se usa la escala de 6 a 10 en pasos de 0,5, basada en las repeticiones que te quedaban en reserva (RIR = 10 − RPE):
 
@@ -32,7 +32,7 @@ El RPE (esfuerzo percibido) mide lo dura que ha sido una serie. En TrAIn se usa 
 Para la mayoría de las series de trabajo, un RPE de 7 a 9 es un buen rango: suficiente estímulo sin llegar siempre al fallo. Llegar al fallo de vez en cuando en ejercicios seguros (máquinas, aislamiento) es aceptable, pero hacerlo a menudo en ejercicios con barra pesada aumenta la fatiga y el riesgo. Al principio cuesta estimar el RPE; mejora con la práctica.
 
 ## Cómo decidir la carga de la próxima sesión
-<!-- claves: cuánto subir, cuándo subir, próxima sesión, doble progresión, incremento, mancuernas, kilos -->
+<!-- claves: cuánto subir, cuándo subir, próxima sesión, doble progresión, incremento, mancuernas, kilos, how much to increase, when to increase, next session, double progression, increment, dumbbells, kilos -->
 
 Un método sencillo es la doble progresión: se trabaja en un rango de repeticiones (por ejemplo 6-10). Cuando completas todas las series en el extremo alto del rango con un RPE de 8 o menos, sube la carga el incremento más pequeño posible y vuelve al extremo bajo del rango.
 
@@ -46,14 +46,14 @@ Pautas orientativas:
 Incrementos habituales: 2,5 kg en ejercicios con barra (1,25 kg por lado), de 1 a 2 kg por mancuerna y el salto mínimo de la pila en máquinas. En tren inferior se suele tolerar subir algo más que en tren superior.
 
 ## Volumen y frecuencia
-<!-- claves: series por semana, cuántas series, volumen, frecuencia, veces por semana, hipertrofia, músculo -->
+<!-- claves: series por semana, cuántas series, volumen, frecuencia, veces por semana, hipertrofia, músculo, sets per week, how many sets, volume, frequency, times per week, hypertrophy, muscle -->
 
 El volumen se suele contar como series efectivas (series de trabajo cercanas al fallo) por grupo muscular y semana. Hay una relación dosis-respuesta: hacer al menos 10 series semanales por músculo da más ganancia de masa muscular que hacer menos de 5. Un rango razonable para la mayoría es de 10 a 20 series semanales por grupo muscular, empezando por el extremo bajo y subiendo solo si se recupera bien.
 
 Entrenar cada grupo muscular al menos dos veces por semana suele dar mejores resultados que una sola vez con el mismo volumen. Repartir las series en varias sesiones también ayuda a mantener la calidad de cada serie.
 
 ## Estancamiento
-<!-- claves: estancado, estancamiento, no subo, no progreso, meseta, atascado, semanas sin mejorar, sin subir, no consigo subir, no avanzo, llevo semanas -->
+<!-- claves: estancado, estancamiento, no subo, no progreso, meseta, atascado, semanas sin mejorar, sin subir, no consigo subir, no avanzo, llevo semanas, plateau, stuck, stalled, not progressing, can't increase, weeks without improving, no progress -->
 
 Si un ejercicio no progresa en tres o cuatro semanas, se puede:
 

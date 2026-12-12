@@ -38,11 +38,11 @@ TOKEN_DAYS = 90
 GOOGLE_CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs"
 GOOGLE_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 
-SIGN_IN_REQUIRED = "Inicia sesión para ver los datos de este usuario"
-BAD_CREDENTIALS = "Correo o contraseña incorrectos"
-EMAIL_TAKEN = "Ya hay una cuenta con ese correo: inicia sesión"
-GOOGLE_OFF = "El inicio de sesión con Google no está configurado en el servidor"
-GOOGLE_BAD_TOKEN = "No se pudo comprobar la cuenta de Google. Inténtalo de nuevo"
+SIGN_IN_REQUIRED = "Sign in to see this user's data"
+BAD_CREDENTIALS = "Wrong email or password"
+EMAIL_TAKEN = "There is already an account with that email: sign in"
+GOOGLE_OFF = "Google sign-in is not configured on the server"
+GOOGLE_BAD_TOKEN = "Could not verify the Google account. Please try again"
 
 # --- Schema ------------------------------------------------------------------
 
@@ -142,9 +142,7 @@ def account_for_token(conn: psycopg.Connection, token: str | None) -> dict | Non
 def current_account(request: Request, conn: psycopg.Connection) -> dict:
     account = account_for_token(conn, bearer_token(request))
     if account is None:
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED, "Sesión no válida o caducada: inicia sesión de nuevo"
-        )
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session: please sign in again")
     return account
 
 
@@ -194,11 +192,9 @@ def _user_for_new_account(conn: psycopg.Connection, profile: s.UserCreate | None
     assert user_id is not None
     user = repo.get_user(conn, user_id)
     if user.synthetic:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "Los usuarios de demo no se pueden vincular a una cuenta"
-        )
+        raise HTTPException(status.HTTP_409_CONFLICT, "Demo users cannot be linked to an account")
     if fetch_one(conn, "SELECT 1 FROM cuenta WHERE usuario_id = %s", (user_id,)):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"El usuario {user_id} ya tiene una cuenta")
+        raise HTTPException(status.HTTP_409_CONFLICT, f"User {user_id} already has an account")
     return user_id
 
 

@@ -99,8 +99,8 @@ fun QuestionnaireContent(
         item {
             ScreenHeader(
                 eyebrow = todayLabel(),
-                title = "¿Cómo llegas hoy?",
-                subtitle = "Cinco preguntas rápidas y te digo qué toca. Puedes saltarte las que quieras.",
+                title = "How are you feeling today?",
+                subtitle = "Five quick questions and I'll tell you what's next. Skip any you like.",
             )
         }
         item { QuestionnaireQuestions(q, onChange, muscleGroups) }
@@ -109,12 +109,12 @@ fun QuestionnaireContent(
                 onClick = onSubmit,
                 modifier = Modifier.fillMaxWidth().height(56.dp).padding(top = 4.dp),
             ) {
-                Text("Ver mi plan de hoy", style = MaterialTheme.typography.titleMedium)
+                Text("See today's plan", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.size(8.dp))
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
             }
             Text(
-                "$answered de 5 respondidas",
+                "$answered of 5 answered",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -133,24 +133,24 @@ fun QuestionnaireQuestions(
     muscleGroups: List<MuscleGroup> = emptyList(),
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        QuestionCard("Sueño", "¿Cómo has dormido?", listOf(1 to "Mal", 2 to "Normal", 3 to "Bien"), q.sleep) { v ->
+        QuestionCard("Sleep", "How did you sleep?", listOf(1 to "Badly", 2 to "Normal", 3 to "Well"), q.sleep) { v ->
             onChange { it.copy(sleep = v) }
         }
-        QuestionCard("Cuerpo", "¿Cómo notas los músculos?", listOf(1 to "Fresco", 2 to "Cargado", 3 to "Muy cargado"), q.body) { v ->
+        QuestionCard("Body", "How do your muscles feel?", listOf(1 to "Fresh", 2 to "Sore", 3 to "Very sore"), q.body) { v ->
             onChange { it.copy(body = v) }
         }
-        QuestionCard("Energía", "¿Con cuánta energía vienes?", listOf(1 to "Baja", 2 to "Normal", 3 to "Alta"), q.energy) { v ->
+        QuestionCard("Energy", "How much energy do you have?", listOf(1 to "Low", 2 to "Normal", 3 to "High"), q.energy) { v ->
             onChange { it.copy(energy = v) }
         }
-        QuestionCard("Otro deporte", "¿Hiciste otra actividad ayer?", listOf(0 to "No", 1 to "Suave", 2 to "Intensa"), q.extraActivity) { v ->
+        QuestionCard("Other sport", "Did you do another activity yesterday?", listOf(0 to "No", 1 to "Light", 2 to "Intense"), q.extraActivity) { v ->
             onChange { it.copy(extraActivity = v) }
         }
-        QuestionCard("Dolor", "¿Te duele algo?", listOf(false to "No", true to "Sí"), q.pain) { v ->
+        QuestionCard("Pain", "Does anything hurt?", listOf(false to "No", true to "Yes"), q.pain) { v ->
             onChange { it.copy(pain = v, painZoneId = if (v == true) it.painZoneId else null) }
         }
         if (q.pain == true && muscleGroups.isNotEmpty()) {
             TrainCard {
-                Text("¿Dónde?", style = MaterialTheme.typography.titleMedium)
+                Text("Where?", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.size(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     muscleGroups.forEach { g ->
@@ -171,7 +171,7 @@ fun QuestionnaireQuestions(
         }
         if (q.pain == true) {
             Text(
-                "Si el dolor es fuerte o no mejora, consulta a un profesional sanitario.",
+                "If the pain is strong or doesn't improve, see a healthcare professional.",
                 style = MaterialTheme.typography.bodySmall,
                 color = TrainColors.rest,
             )
@@ -206,9 +206,9 @@ private fun <T> QuestionCard(
 private data class StatusLook(val label: String, val headline: String, val color: Color)
 
 private fun DayStatus.look() = when (this) {
-    DayStatus.TRAIN -> StatusLook("Entrenar", "Hoy toca darlo todo", TrainColors.train)
-    DayStatus.LIGHT -> StatusLook("Suave", "Entrena, pero con calma", TrainColors.light)
-    DayStatus.REST -> StatusLook("Descansar", "Hoy toca recuperar", TrainColors.rest)
+    DayStatus.TRAIN -> StatusLook("Train", "Time to give it your all", TrainColors.train)
+    DayStatus.LIGHT -> StatusLook("Easy", "Train, but take it easy", TrainColors.light)
+    DayStatus.REST -> StatusLook("Rest", "Today is for recovery", TrainColors.rest)
 }
 
 @Composable
@@ -225,22 +225,22 @@ fun RecommendationContent(
         item {
             ScreenHeader(
                 eyebrow = todayLabel(),
-                title = "Tu plan de hoy",
-                subtitle = rec.programDay?.let { "Día $it de tu rutina" },
+                title = "Today's plan",
+                subtitle = rec.programDay?.let { "Day $it of your routine" },
             )
         }
         item { StatusHero(rec) }
         if (rec.loads.isNotEmpty()) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionLabel("Cargas sugeridas", Modifier.weight(1f))
-                    InfoButton(Help.RPE_TITLE, Help.RPE, Modifier.padding(top = 8.dp), label = "¿Qué es el RPE?")
+                    SectionLabel("Suggested loads", Modifier.weight(1f))
+                    InfoButton(Help.RPE_TITLE, Help.RPE, Modifier.padding(top = 8.dp), label = "What is RPE?")
                 }
             }
             items(rec.loads, key = { it.exerciseId }) { LoadRow(it) }
         }
         if (nutrition != null) {
-            item { SectionLabel("Hidratación y nutrición") }
+            item { SectionLabel("Hydration and nutrition") }
             item { NutritionCard(nutrition, trainingDay = rec.status != DayStatus.REST) }
         }
         item {
@@ -249,7 +249,7 @@ fun RecommendationContent(
                     onClick = onStartWorkout,
                     modifier = Modifier.fillMaxWidth().height(56.dp).padding(top = 4.dp),
                 ) {
-                    Text("Empezar a entrenar", style = MaterialTheme.typography.titleMedium)
+                    Text("Start workout", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.size(8.dp))
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 }
@@ -260,11 +260,11 @@ fun RecommendationContent(
             ) {
                 Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
-                Text("Cambiar respuestas")
+                Text("Change answers")
             }
             Disclaimer(
-                "Recomendaciones orientativas del Motor de IA (${rec.modelVersion}), no consejo médico. " +
-                    "Si algo duele, para y consulta a un profesional.",
+                "Guidance from the AI Engine (${rec.modelVersion}), not medical advice. " +
+                    "If something hurts, stop and see a professional.",
                 Modifier.padding(top = 12.dp, bottom = 24.dp),
             )
         }
@@ -291,7 +291,7 @@ private fun StatusHero(rec: Recommendation) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(look.color))
                     Spacer(Modifier.size(8.dp))
                     Text(
-                        "ESTADO DEL DÍA",
+                        "TODAY'S STATUS",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -338,7 +338,7 @@ private fun FatigueGauge(fatigue: Double) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("${fatigue.toInt()}", style = MaterialTheme.typography.headlineMedium)
-            Text("fatiga", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("fatigue", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -348,9 +348,9 @@ private fun FatigueGauge(fatigue: Double) {
 private fun ProbabilityBar(rec: Recommendation) {
     val p = rec.statusProbabilities
     val parts = listOf(
-        Triple("Entrenar", p.entrenar, TrainColors.train),
-        Triple("Suave", p.suave, TrainColors.light),
-        Triple("Descansar", p.descansar, TrainColors.rest),
+        Triple("Train", p.entrenar, TrainColors.train),
+        Triple("Easy", p.suave, TrainColors.light),
+        Triple("Rest", p.descansar, TrainColors.rest),
     )
     Row(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         parts.filter { it.second > 0.005 }.forEach { (_, prob, color) ->
@@ -405,13 +405,13 @@ private fun LoadRow(load: LoadRecommendation) {
 private fun ChangePill(load: LoadRecommendation) {
     val change = load.changeKg
     val (text, color) = when {
-        change == null -> (if (load.lastLoadKg == null) "Nuevo" else "Sin datos") to TrainColors.info
+        change == null -> (if (load.lastLoadKg == null) "New" else "No data") to TrainColors.info
         change > 0 -> "▲ ${formatKg(change)} kg" to TrainColors.train
         change < 0 -> "▼ ${formatKg(-change)} kg" to TrainColors.light
-        else -> "= mantener" to TrainColors.textMuted
+        else -> "= keep" to TrainColors.textMuted
     }
-    val label = if (load.loadType == "asistida" && change != null && change != 0.0) "$text asist." else text
-    Pill(if (load.capped) "$label · tope" else label, color, Modifier.padding(top = 4.dp))
+    val label = if (load.loadType == "asistida" && change != null && change != 0.0) "$text assist." else text
+    Pill(if (load.capped) "$label · capped" else label, color, Modifier.padding(top = 4.dp))
 }
 
 /** Pautas del módulo de reglas (T22): agua del día y macros. */
@@ -421,7 +421,7 @@ fun NutritionCard(n: Nutrition, trainingDay: Boolean) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(formatKg(if (trainingDay) n.waterTrainingL else n.waterRestL), style = MaterialTheme.typography.displaySmall, color = TrainColors.info)
             Text(
-                " litros de agua hoy",
+                " liters of water today",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 6.dp),
@@ -429,21 +429,21 @@ fun NutritionCard(n: Nutrition, trainingDay: Boolean) {
         }
         Text(
             buildString {
-                append(if (trainingDay) "Día de entrenamiento (${formatKg(n.waterRestL)} l en descanso)" else "Día de descanso (${formatKg(n.waterTrainingL)} l si entrenas)")
-                if (n.waterPreWorkoutMl.size == 2) append(" · antes de entrenar, ${n.waterPreWorkoutMl[0]}-${n.waterPreWorkoutMl[1]} ml")
+                append(if (trainingDay) "Training day (${formatKg(n.waterRestL)} l on rest days)" else "Rest day (${formatKg(n.waterTrainingL)} l if you train)")
+                if (n.waterPreWorkoutMl.size == 2) append(" · before training, ${n.waterPreWorkoutMl[0]}-${n.waterPreWorkoutMl[1]} ml")
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.size(14.dp))
         Row(Modifier.fillMaxWidth()) {
-            Stat("${n.proteinG} g", "proteína", Modifier.weight(1f), color = TrainColors.lime)
-            Stat(n.carbsG?.let { "$it g" } ?: "—", "hidratos", Modifier.weight(1f))
-            Stat(n.fatG?.let { "$it g" } ?: "—", "grasas", Modifier.weight(1f))
+            Stat("${n.proteinG} g", "protein", Modifier.weight(1f), color = TrainColors.lime)
+            Stat(n.carbsG?.let { "$it g" } ?: "—", "carbs", Modifier.weight(1f))
+            Stat(n.fatG?.let { "$it g" } ?: "—", "fat", Modifier.weight(1f))
             Stat(n.energyKcal?.let { "$it" } ?: "—", "kcal", Modifier.weight(1f))
         }
         Text(
-            "Unos ${n.proteinPerMealG} g de proteína en cada una de 4 comidas.",
+            "About ${n.proteinPerMealG} g of protein in each of 4 meals.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 10.dp),
