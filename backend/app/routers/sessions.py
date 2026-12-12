@@ -2,9 +2,9 @@ import datetime as dt
 from typing import Annotated
 
 import psycopg
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
-from app import derived, repo
+from app import auth, derived, repo
 from app import schemas as s
 from app.db import get_conn
 
@@ -17,9 +17,10 @@ RESPONSES = {
 
 
 @router.post("/sessions", response_model=s.Session, status_code=status.HTTP_201_CREATED, responses=RESPONSES)
-def create_session(data: s.SessionCreate, conn: Conn) -> s.Session:
+def create_session(data: s.SessionCreate, request: Request, conn: Conn) -> s.Session:
     """Saves the session and recomputes layer 3 (`rendimiento_ejercicio`, `estado_diario`)
     with `simulador/derivados.py`, all in one transaction."""
+    auth.authorize(request, conn, data.user_id)
     session_id = repo.insert_session(conn, data)
     derived.update_after_session(conn, session_id, data.user_id)
     (session,) = repo.list_sessions(conn, data.user_id, session_ids=[session_id], limit=1)

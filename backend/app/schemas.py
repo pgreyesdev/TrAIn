@@ -21,7 +21,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-API_VERSION = "1.2.0"
+API_VERSION = "1.3.0"
 
 # ---------------------------------------------------------------------------
 # Enumerations (values match the CHECK constraints of schema_postgres.sql)
@@ -441,3 +441,70 @@ class ChatResponse(ApiModel):
     reply: str = Field(description="Always a Spanish text the app can show as is")
     tools_used: list[str] = Field(default_factory=list, examples=[["get_recommendation"]])
     messages_left_today: int = Field(ge=0, examples=[29])
+
+
+# ---------------------------------------------------------------------------
+# Accounts and sign-in (T25): email + password or Google, tied to a `usuario`
+# ---------------------------------------------------------------------------
+
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+Email = Annotated[str, Field(pattern=EMAIL_PATTERN, max_length=254, examples=["ana@example.com"])]
+Password = Annotated[str, Field(min_length=8, max_length=128, examples=["una-clave-larga"])]
+
+
+class AuthConfig(ApiModel):
+    google_client_id: str | None = Field(
+        description="OAuth web client id the app passes to Google (serverClientId); null: no Google sign-in"
+    )
+
+
+class RegisterRequest(ApiModel):
+    """New account. Either ``profile`` (a new user with its program) or ``user_id`` (a profile
+    created in the app before sign-in existed, not synthetic and without an account)."""
+
+    email: Email
+    password: Password
+    name: str | None = Field(default=None, max_length=80)
+    profile: UserCreate | None = None
+    user_id: int | None = None
+
+    @model_validator(mode="after")
+    def _one_profile(self) -> RegisterRequest:
+        if (self.profile is None) == (self.user_id is None):
+            raise ValueError("Give either profile or user_id")
+        return self
+
+
+class LoginRequest(ApiModel):
+    email: Email
+    password: str = Field(max_length=128)
+
+
+class GoogleLoginRequest(ApiModel):
+    """Google ID token from Credential Manager. A first sign-in with an unknown Google
+    account answers ``needs_profile``: send it again with ``profile`` (or ``user_id``)."""
+
+    id_token: str = Field(min_length=10, max_length=4096)
+    profile: UserCreate | None = None
+    user_id: int | None = None
+
+
+class AuthStatus(StrEnum):
+    ok = "ok"
+    needs_profile = "needs_profile"
+
+
+class AuthResponse(ApiModel):
+    status: AuthStatus
+    token: str | None = Field(description="Bearer token for the Authorization header (null if needs_profile)")
+    user_id: int | None
+    email: str | None
+    name: str | None
+
+
+class Account(ApiModel):
+    user_id: int
+    email: str | None
+    name: str | None
+    has_password: bool
+    has_google: bool

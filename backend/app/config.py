@@ -26,6 +26,9 @@ class Settings:
     models_dir: Path
     llm_model: str = ""
     llm_timeout_s: float = 30.0
+    # OAuth client ids accepted as the audience of Google ID tokens (T25). The first one is
+    # the web client id the app passes to Google; empty: Google sign-in is off.
+    google_client_ids: tuple[str, ...] = ()
 
     @property
     def llm_configured(self) -> bool:
@@ -58,4 +61,7 @@ def get_settings() -> Settings:
         models_dir=Path(_clean(os.getenv("MODELS_DIR")) or DEFAULT_MODELS_DIR),
         llm_model=_clean(os.getenv("LLM_MODEL")),
         llm_timeout_s=float(_clean(os.getenv("LLM_TIMEOUT_S")) or 30),
+        google_client_ids=tuple(
+            c.strip() for c in _clean(os.getenv("GOOGLE_CLIENT_ID")).split(",") if c.strip()
+        ),
     )

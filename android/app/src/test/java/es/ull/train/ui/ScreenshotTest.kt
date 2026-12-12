@@ -39,6 +39,11 @@ import es.ull.train.ui.profile.ProfileContent
 import es.ull.train.ui.users.NewUserContent
 import es.ull.train.ui.users.NewUserForm
 import es.ull.train.ui.users.UsersContent
+import es.ull.train.ui.auth.AuthStep
+import es.ull.train.ui.auth.AuthUiState
+import es.ull.train.ui.auth.LoginContent
+import es.ull.train.ui.auth.RegisterContent
+import es.ull.train.data.SignedInUser
 import androidx.compose.runtime.CompositionLocalProvider
 import es.ull.train.ui.progress.ProgressContent
 import es.ull.train.ui.theme.TrainColors
@@ -132,6 +137,32 @@ class ScreenshotTest {
     }
 
     @Test
+    fun login() = shot("00_entrar") {
+        CompositionLocalProvider(LocalProfileAction provides null) {
+            LoginContent(
+                AuthUiState(email = "ana@example.com", password = "clave-segura", googleClientId = "web"),
+                onEdit = {}, onLogin = {}, onGoogle = {}, onRegister = {}, onDemo = {},
+            )
+        }
+    }
+
+    @Test
+    fun register() = shot("00b_crear_cuenta") {
+        CompositionLocalProvider(LocalProfileAction provides null) {
+            RegisterContent(
+                AuthUiState(step = AuthStep.REGISTER, name = "Ana", email = "ana@example.com", password = "corta", password2 = "corta",
+                    error = "La contraseña debe tener al menos 8 caracteres.", googleClientId = "web"),
+                onEdit = {}, onContinue = {}, onGoogle = {}, onBack = {},
+            )
+        }
+    }
+
+    @Test
+    fun demoUsers() = shot("00c_usuarios_demo") {
+        CompositionLocalProvider(LocalProfileAction provides null) { UsersContent(SAMPLE_USERS, "", {}, {}, null, demoOnly = true) }
+    }
+
+    @Test
     fun newUser() = shot("0b_nuevo_usuario") {
         CompositionLocalProvider(LocalProfileAction provides null) {
             NewUserContent(
@@ -149,6 +180,7 @@ class ScreenshotTest {
                 User(1, "H", "1996-03-02", 178.0, 79.5, "intermedio", "hipertrofia", 4, "2025-12-01", true),
                 SAMPLE_PROGRAM,
                 null,
+                signedIn = SignedInUser(1, "token", "ana@example.com", "Ana"),
             )
         }
     }

@@ -168,9 +168,10 @@ fun UsersContent(
     query: String,
     onQuery: (String) -> Unit,
     onPick: (Long) -> Unit,
-    onCreate: () -> Unit,
+    onCreate: (() -> Unit)?,
+    demoOnly: Boolean = false,
 ) {
-    val shown = users.filter { query.isBlank() || it.id.toString().startsWith(query) }
+    val shown = users.filter { (query.isBlank() || it.id.toString().startsWith(query)) && (!demoOnly || it.synthetic) }
     val mine = shown.filter { !it.synthetic }
     val demo = shown.filter { it.synthetic }
     LazyColumn(
@@ -178,17 +179,27 @@ fun UsersContent(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            ScreenHeader(
-                eyebrow = "TrAIn",
-                title = "¿Quién entrena?",
-                subtitle = "Crea tu perfil o elige uno de los usuarios de demo, que ya traen meses de historial.",
-            )
+            if (demoOnly) {
+                ScreenHeader(
+                    eyebrow = "Modo demo",
+                    title = "Usuarios de demo",
+                    subtitle = "Usuarios sintéticos con meses de historial, sin cuenta. Lo que registres en ellos lo ve cualquiera.",
+                )
+            } else {
+                ScreenHeader(
+                    eyebrow = "TrAIn",
+                    title = "¿Quién entrena?",
+                    subtitle = "Crea tu perfil o elige uno de los usuarios de demo, que ya traen meses de historial.",
+                )
+            }
         }
-        item {
-            Button(onClick = onCreate, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Icon(Icons.Filled.PersonAdd, contentDescription = null)
-                Spacer(Modifier.size(8.dp))
-                Text("Crear mi perfil", style = MaterialTheme.typography.titleMedium)
+        if (onCreate != null) {
+            item {
+                Button(onClick = onCreate, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    Icon(Icons.Filled.PersonAdd, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text("Crear mi perfil", style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
         item {
@@ -258,6 +269,9 @@ fun NewUserContent(
     onChange: ((NewUserForm) -> NewUserForm) -> Unit,
     onSubmit: () -> Unit,
     onBack: () -> Unit,
+    backLabel: String = "Elegir un usuario existente",
+    submitLabel: String = "Crear perfil y empezar",
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -273,6 +287,7 @@ fun NewUserContent(
                 subtitle = "Con esto preparo tu rutina. Las recomendaciones de carga mejoran a medida que registras sesiones.",
             )
         }
+        if (header != null) item { header() }
         item {
             FormCard("¿Cuántos días por semana entrenas?") {
                 PillSelector((2..6).map { it to "$it" }, form.daysPerWeek, { v -> onChange { it.copy(daysPerWeek = v) } })
@@ -312,11 +327,11 @@ fun NewUserContent(
                 if (saving) {
                     CircularProgressIndicator(Modifier.size(22.dp), color = TrainColors.onLime, strokeWidth = 2.dp)
                 } else {
-                    Text("Crear perfil y empezar", style = MaterialTheme.typography.titleMedium)
+                    Text(submitLabel, style = MaterialTheme.typography.titleMedium)
                 }
             }
             OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp)) {
-                Text("Elegir un usuario existente")
+                Text(backLabel)
             }
         }
     }

@@ -142,3 +142,7 @@ python -m app.agent.evaluation summary evaluation/results/*.csv            # tab
 - `evaluation/questions.json`: 30 preguntas (recomendación, historial, progreso, conocimiento, dolor, médicas, urgencia y fuera de ámbito), con lo que se comprueba automáticamente (`expect`) y la respuesta de referencia para revisar a mano.
 - `run` sigue los pasos de `POST /chat` sin el límite diario, sobre el usuario 1 (`--user`) y con "hoy" el día siguiente a su última sesión (`--today`). Solo lee: cada pregunta se deshace al terminar.
 - El CSV (`;`, UTF-8 con BOM) se abre con una hoja de cálculo: el equipo rellena `correcta` (1/0) y `notas`, y `summary` calcula el % de correctas (objetivo ≥ 80 %), la derivación propia de cada LLM, herramientas, RAG, tiempos y aciertos por categoría.
+
+## Inicio de sesión (T25)
+
+`/auth/register`, `/auth/login` y `/auth/google` devuelven un token para `Authorization: Bearer`. Las tablas `cuenta` y `token_sesion` (`app/auth/schema.sql`) se crean al arrancar. Los datos de un usuario con cuenta piden su token; los usuarios sin cuenta (demo) siguen abiertos. Google se activa con `GOOGLE_CLIENT_ID` (ID del cliente OAuth web) en `.env` o con `fly secrets set`. Pasos y límites en [`docs/T25_inicio_sesion.md`](../docs/T25_inicio_sesion.md); pruebas en `tests/test_auth.py`.

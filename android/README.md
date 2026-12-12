@@ -17,14 +17,15 @@ android/
     │   ├── TrainApi.kt              # endpoints Retrofit
     │   ├── ApiClient.kt             # Retrofit + OkHttp + Json(ignoreUnknownKeys)
     │   ├── TrainRepository.kt       # llamadas con Result y errores en español; estado del día por usuario
-    │   ├── UserSession.kt           # usuario elegido (aquí encajará el login)
+    │   ├── UserSession.kt           # sesión: token y user_id (T25)
     │   └── Workout.kt               # entrenamiento en curso → POST /sessions
     └── ui/
         ├── theme/                   # tema Material 3 (claro y oscuro)
         ├── navigation/TrainApp.kt   # barra inferior: Hoy, Registrar, Progreso, Chat
         ├── today/                   # cuestionario → estado del día, fatiga y cargas
-        ├── users/                   # elegir usuario o crear perfil
-        ├── profile/                 # perfil y "Cambiar de usuario"
+        ├── auth/                    # T25: entrar, crear cuenta, Google y usuarios de demo
+        ├── users/                   # lista de usuarios de demo y formulario del perfil
+        ├── profile/                 # perfil y cerrar sesión
         ├── log/                     # Registrar: cuestionario, series, dureza, guardar y deshacer
         ├── progress/                # T18: 1RM estimado, carga top o volumen por ejercicio, por periodo
         ├── chat/                    # chat con el agente (POST /chat)
@@ -51,9 +52,23 @@ Por defecto, el backend desplegado en Fly.io: `https://train-backend-marbled-gla
 
 La app nunca llama al proveedor del LLM: el chat pasa siempre por el backend.
 
-## Usuarios (sin login)
+## Inicio de sesión (T25)
 
-Al abrirla por primera vez, la app pide elegir un usuario (`GET /users`: los 200 de demo y los creados en la app) o crear un perfil (`POST /users`, con la rutina que genera el backend). El `user_id` se recuerda en el móvil; se cambia con el botón redondo de la esquina (perfil → *Cambiar de usuario*). Todo lo que depende del usuario lee `UserSession.userId`, así que un login futuro solo tiene que implementar `UserSession` (guardar el token y el `user_id` del backend).
+Al abrirla sin sesión, la app enseña la pantalla de entrar (`ui/auth/AuthScreen.kt`):
+
+- **Correo y contraseña**: *Entrar* (`POST /auth/login`) o *Crear cuenta* (correo, contraseña de 8 caracteres o más y, después, el perfil para la rutina: `POST /auth/register`).
+- **Continuar con Google**: Credential Manager pide la cuenta y da un ID token que se envía a `POST /auth/google`. La primera vez se pide el perfil. El botón solo aparece si el backend tiene `GOOGLE_CLIENT_ID` (`GET /auth/config`), así que no hace falta recompilar la app para activarlo.
+- **Probar con un usuario de demo**: los usuarios sintéticos, sin cuenta, para la presentación.
+
+La sesión (token, `user_id`, correo y nombre) se guarda en el móvil (`data/UserSession.kt`) y el token va en `Authorization: Bearer` en todas las peticiones (`ApiClient`). Si el backend responde 401 (token caducado o revocado), la app vuelve a la pantalla de entrar. *Cerrar sesión* está en el perfil (botón redondo de la esquina). Si el móvil tenía un perfil elegido con la versión anterior, al crear la cuenta se ofrece *Usar mi perfil N* para conservar su historial.
+
+**Llave de depuración fija**: `app/debug.keystore` (contraseña `android`, no es secreta) firma las compilaciones de depuración en cualquier equipo, así que la huella registrada en Google Cloud vale para todos:
+
+```
+SHA-1: CB:07:F9:B4:25:18:6F:1C:D7:B0:DC:2C:E6:91:66:7A:36:B0:AB:BF
+```
+
+Una APK instalada antes con otra llave no se actualiza: hay que desinstalarla primero. Pasos para crear las credenciales de Google: [`docs/T25_inicio_sesion.md`](../docs/T25_inicio_sesion.md).
 
 ## Registrar (T17)
 

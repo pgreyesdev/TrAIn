@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import config
+from app import schemas as s
 from app.config import get_settings
 from app.db import create_pool
 from app.main import create_app
@@ -84,7 +85,7 @@ def test_starts_without_database_or_models(env: pytest.MonkeyPatch, tmp_path: Pa
         assert app.state.engine is None
         assert client.get("/health").json() == {
             "status": "ok",
-            "api_version": "1.2.0",
+            "api_version": s.API_VERSION,
             "database": False,
             "models_loaded": False,
             "model_version": None,

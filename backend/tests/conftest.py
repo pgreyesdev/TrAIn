@@ -22,7 +22,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import ConnectionPool
 
-from app import REPO_ROOT
+from app import REPO_ROOT, auth
 from app.agent.limits import DailyLimiter
 from app.db import create_pool
 from app.main import create_app
@@ -32,7 +32,7 @@ SCHEMA_SQL = REPO_ROOT / "train_datos" / "sql" / "schema_postgres.sql"
 CATALOG_TABLES = ["grupo_muscular", "musculo", "patron_movimiento", "ejercicio", "ejercicio_musculo"]
 DATA_TABLES = [
     "usuario", "medida_corporal", "programa", "programa_ejercicio", "sesion", "serie",
-    "rendimiento_ejercicio", "estado_diario", "recomendacion",
+    "rendimiento_ejercicio", "estado_diario", "recomendacion", "cuenta", "token_sesion",
 ]  # fmt: skip
 
 
@@ -69,6 +69,7 @@ def test_dsn() -> str:
     with psycopg.connect(dsn, autocommit=True) as conn:
         conn.execute("DROP TABLE IF EXISTS " + ", ".join(reversed(CATALOG_TABLES + DATA_TABLES)) + " CASCADE")
         conn.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
+        auth.ensure_schema(conn)  # cuenta and token_sesion (T25)
     with psycopg.connect(dsn) as conn:
         for table, df in catalogo.tablas_capa1().items():
             insert_df(conn, table, df)
