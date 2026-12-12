@@ -42,7 +42,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import es.ull.train.data.UserCreate
 import es.ull.train.data.UserSummary
+import es.ull.train.data.SplitOption
 import es.ull.train.data.UsersRepository
+import es.ull.train.ui.routine.SplitChoice
 import es.ull.train.data.parseNumber
 import es.ull.train.ui.common.ErrorBox
 import es.ull.train.ui.common.Labels
@@ -73,6 +75,8 @@ data class NewUserForm(
     val level: String? = null,
     val goal: String? = null,
     val daysPerWeek: Int? = null,
+    /** T26: división elegida; null = la que toca por defecto para esos días. */
+    val split: String? = null,
 ) {
     /** Errores en español; vacío si se puede enviar. */
     fun problems(thisYear: Int = LocalDate.now().year): List<String> = buildList {
@@ -96,6 +100,7 @@ data class NewUserForm(
         level = level.orEmpty(),
         goal = goal.orEmpty(),
         daysPerWeek = daysPerWeek ?: 0,
+        split = split,
     )
 }
 
@@ -106,13 +111,17 @@ data class UsersUiState(
     val form: NewUserForm = NewUserForm(),
     val formProblems: List<String> = emptyList(),
     val saving: Boolean = false,
+    val splits: List<SplitOption> = emptyList(),
 )
 
 class UsersViewModel(private val repository: UsersRepository, private val onSignIn: (Long) -> Unit) : ViewModel() {
     private val _state = MutableStateFlow(UsersUiState())
     val state: StateFlow<UsersUiState> = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+        viewModelScope.launch { repository.splits().onSuccess { list -> _state.update { it.copy(splits = list) } } }
+    }
 
     fun load() {
         _state.update { it.copy(users = Loadable.Loading) }
@@ -151,7 +160,7 @@ fun UsersScreen(repository: UsersRepository, onSignIn: (Long) -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         if (state.creating) {
-            NewUserContent(state.form, state.formProblems, state.saving, vm::updateForm, vm::create, onBack = { vm.showCreate(false) })
+            NewUserContent(state.form, state.formProblems, state.saving, vm::updateForm, vm::create, onBack = { vm.showCreate(false) }, splits = state.splits)
         } else {
             when (val users = state.users) {
                 Loadable.Loading -> LoadingBox()
@@ -272,6 +281,7 @@ fun NewUserContent(
     backLabel: String = "Choose an existing user",
     submitLabel: String = "Create profile and start",
     header: (@Composable () -> Unit)? = null,
+    splits: List<SplitOption> = emptyList(),
 ) {
     LazyColumn(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -290,7 +300,18 @@ fun NewUserContent(
         if (header != null) item { header() }
         item {
             FormCard("How many days per week do you train?") {
-                PillSelector((2..6).map { it to "$it" }, form.daysPerWeek, { v -> onChange { it.copy(daysPerWeek = v) } })
+                PillSelector((2..6).map { it to "$it" }, form.daysPerWeek, { v -> onChange { it.copy(daysPerWeek = v, split = null) } })
+                val days = form.daysPerWeek
+                val options = splits.filter { days != null && days in it.daysPerWeek }
+                if (options.size > 1) {
+                    Text(
+                        "Split (you can change it and edit every exercise later)",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                    )
+                    val default = options.firstOrNull { days in it.defaultFor }?.split
+                    SplitChoice(options, form.split ?: default) { v -> onChange { it.copy(split = v ?: default) } }
+                }
             }
         }
         item {

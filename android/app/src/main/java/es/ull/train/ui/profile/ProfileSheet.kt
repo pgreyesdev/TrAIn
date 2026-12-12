@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,7 +42,13 @@ import es.ull.train.ui.theme.TrainColors
 /** Perfil del usuario activo, la cuenta con la que se ha entrado y cerrar sesión (T25). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileSheet(repository: TrainRepository, signedIn: SignedInUser?, onSwitchUser: () -> Unit, onDismiss: () -> Unit) {
+fun ProfileSheet(
+    repository: TrainRepository,
+    signedIn: SignedInUser?,
+    onSwitchUser: () -> Unit,
+    onDismiss: () -> Unit,
+    onEditRoutine: () -> Unit = {},
+) {
     var user by remember { mutableStateOf<User?>(null) }
     var program by remember { mutableStateOf<Program?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -53,7 +61,7 @@ fun ProfileSheet(repository: TrainRepository, signedIn: SignedInUser?, onSwitchU
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = TrainColors.surface,
     ) {
-        ProfileContent(repository.userId, user, program, error, onSwitchUser, signedIn)
+        ProfileContent(repository.userId, user, program, error, onSwitchUser, signedIn, onEditRoutine)
     }
 }
 
@@ -65,6 +73,7 @@ fun ProfileContent(
     error: String?,
     onSwitchUser: () -> Unit = {},
     signedIn: SignedInUser? = null,
+    onEditRoutine: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
@@ -106,6 +115,11 @@ fun ProfileContent(
             else -> CircularProgressIndicator(Modifier.size(28.dp))
         }
         Spacer(Modifier.size(4.dp))
+        Button(onClick = onEditRoutine, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("Edit routine and exercises")
+        }
         OutlinedButton(onClick = onSwitchUser, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))

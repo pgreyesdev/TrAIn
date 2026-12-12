@@ -27,6 +27,7 @@ android/
         ├── users/                   # lista de usuarios de demo y formulario del perfil
         ├── profile/                 # perfil y cerrar sesión
         ├── log/                     # Registrar: cuestionario, series, dureza, guardar y deshacer
+        ├── routine/                 # T26: editor de la rutina (días, ejercicios, orden, series, reps, RPE) y generar otra
         ├── progress/                # T18: 1RM estimado, carga top o volumen por ejercicio, por periodo
         ├── chat/                    # chat con el agente (POST /chat)
         └── common/                  # estados de carga, errores y formato

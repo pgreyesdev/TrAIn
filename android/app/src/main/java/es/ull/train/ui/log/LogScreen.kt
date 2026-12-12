@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -113,7 +114,7 @@ class WorkoutActions(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LogScreen(repository: TrainRepository) {
+fun LogScreen(repository: TrainRepository, onEditRoutine: () -> Unit = {}) {
     val vm: LogViewModel = viewModel(factory = factory { LogViewModel(repository) })
     val state by vm.state.collectAsStateWithLifecycle()
     val questionnaire by vm.questionnaire.collectAsStateWithLifecycle()
@@ -162,6 +163,7 @@ fun LogScreen(repository: TrainRepository) {
                     onStartEmpty = vm::startEmpty,
                     onDeleteSession = vm::deleteSession,
                     muscleGroups = state.muscleGroups,
+                    onEditRoutine = onEditRoutine,
                 )
             }
         }
@@ -195,6 +197,7 @@ fun StartContent(
     onStartEmpty: () -> Unit = {},
     onDeleteSession: (Long) -> Unit = {},
     muscleGroups: List<MuscleGroup> = emptyList(),
+    onEditRoutine: () -> Unit = {},
 ) {
     val day = program.today
     val exercises = day?.exercises.orEmpty()
@@ -212,7 +215,14 @@ fun StartContent(
                 subtitle = "${exercises.size} exercises · ${exercises.sumOf { it.targetSets }} sets in total",
             )
         }
-        item { DayStrip(program) }
+        item {
+            DayStrip(program)
+            TextButton(onClick = onEditRoutine, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Tune, contentDescription = null, tint = TrainColors.lime, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(6.dp))
+                Text("Edit routine and exercises", color = TrainColors.lime)
+            }
+        }
         item {
             TrainCard(color = TrainColors.surfaceHigh) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

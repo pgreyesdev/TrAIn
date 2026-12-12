@@ -287,6 +287,41 @@ def test_new_user_without_history(db_client: TestClient, engine: predictor.Engin
     assert all(x["suggested_load_kg"] is not None for x in loads)
 
 
+def test_recommendation_after_editing_the_routine(db_client: TestClient, engine: predictor.Engine) -> None:
+    """T26: the AI engine works per exercise, so an edited routine keeps the history of the
+    exercises it keeps and starts from scratch with the new ones."""
+    db_client.app.state.engine = engine
+    user = create_user(db_client)
+    program, day = first_day(db_client, user["id"])
+    assert db_client.post("/sessions", json=session_body(user, program, day, "2026-11-30")).status_code == 201
+    kept = next(x for x in day["exercises"] if x["load_type"] == "externa")
+    used = {x["exercise_id"] for d in program["days"] for x in d["exercises"]}
+    catalog = db_client.get("/catalog/exercises").json()
+    added = next(
+        e for e in catalog if e["load_type"] == "externa" and e["in_load_model"] and e["id"] not in used
+    )
+    days = [
+        {"exercises": [{"exercise_id": added["id"], "target_sets": 3, "target_reps": 10, "target_rpe": 8}]}
+        for _ in program["days"]
+    ]
+    days[0] = {
+        "exercises": [
+            {"exercise_id": kept["exercise_id"], "target_sets": 5, "target_reps": 5, "target_rpe": 8.5},
+            {"exercise_id": added["id"], "target_sets": 3, "target_reps": 10, "target_rpe": None},
+        ]
+    }
+    response = db_client.put(f"/users/{user['id']}/program", json={"days": days})
+    assert response.status_code == 200, response.text
+    r = db_client.get(f"/users/{user['id']}/recommendations", params={"date": "2026-12-02", "program_day": 1})
+    assert r.status_code == 200, r.text
+    loads = {x["exercise_id"]: x for x in r.json()["loads"]}
+    assert list(loads) == [kept["exercise_id"], added["id"]]
+    assert loads[kept["exercise_id"]]["target_sets"] == 5
+    assert loads[kept["exercise_id"]]["last_load_kg"] == 50.0
+    assert loads[kept["exercise_id"]]["suggested_load_kg"] is not None
+    assert loads[added["id"]]["last_date"] is None and loads[added["id"]]["suggested_load_kg"] is None
+
+
 def test_recommendation_errors(db_client: TestClient, engine: predictor.Engine) -> None:
     user = create_user(db_client)
     url = f"/users/{user['id']}/recommendations"

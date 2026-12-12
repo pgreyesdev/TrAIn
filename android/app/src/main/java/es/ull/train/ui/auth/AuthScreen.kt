@@ -62,6 +62,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import es.ull.train.data.AuthRepository
 import es.ull.train.data.User
 import es.ull.train.data.UserSummary
+import es.ull.train.data.SplitOption
 import es.ull.train.data.UsersRepository
 import es.ull.train.ui.common.ErrorBox
 import es.ull.train.ui.common.Labels
@@ -101,6 +102,7 @@ data class AuthUiState(
     val formProblems: List<String> = emptyList(),
     val demoUsers: Loadable<List<UserSummary>> = Loadable.Loading,
     val demoQuery: String = "",
+    val splits: List<SplitOption> = emptyList(),
 )
 
 private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
@@ -131,6 +133,7 @@ class AuthViewModel(
         viewModelScope.launch {
             auth.config().onSuccess { c -> _state.update { it.copy(googleClientId = c.googleClientId?.ifBlank { null }) } }
         }
+        viewModelScope.launch { users.splits().onSuccess { list -> _state.update { it.copy(splits = list) } } }
         viewModelScope.launch {
             val legacy = auth.legacyUser()
             _state.update { it.copy(legacyUser = legacy) }
@@ -286,6 +289,7 @@ fun AuthScreen(auth: AuthRepository, users: UsersRepository, onDemo: (Long) -> U
                 onBack = vm::back,
                 backLabel = "Back",
                 submitLabel = "Create account and start",
+                splits = state.splits,
                 header = state.legacyUser?.let { legacy -> { LegacyCard(legacy, state.busy) { vm.finishProfile(legacy.id) } } },
             )
             AuthStep.DEMO -> Column {

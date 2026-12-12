@@ -233,6 +233,11 @@ def list_muscle_groups() -> list[s.MuscleGroup]:
     return [s.MuscleGroup(id=i, name=muscle_group_en(n)) for i, n in enumerate(MUSCLE_GROUPS, start=1)]
 
 
+@app.get("/catalog/splits", response_model=list[s.SplitOption], tags=["catalog"])
+def list_splits() -> list[s.SplitOption]:
+    return s.split_options()
+
+
 @app.get("/users", response_model=list[s.UserSummary], tags=["users"])
 def list_users(
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
@@ -267,6 +272,56 @@ def get_user(user_id: int) -> s.User:
 def get_program(user_id: int) -> s.Program:
     store.user(user_id)
     return store.programs[user_id].model_copy(update={"next_day": store.next_day(user_id)})
+
+
+@app.post(
+    "/users/{user_id}/program",
+    response_model=s.Program,
+    status_code=status.HTTP_201_CREATED,
+    responses=NOT_FOUND,
+    tags=["users"],
+)
+def generate_program(user_id: int, data: s.ProgramGenerate) -> s.Program:
+    """Mock: the same fixed templates with the new number of days, as a new version."""
+    user = store.user(user_id).model_copy(update={"days_per_week": data.days_per_week})
+    store.users[user_id] = user
+    old = store.programs[user_id]
+    split = data.split or next(x.split for x in s.split_options() if data.days_per_week in x.default_for)
+    store.programs[user_id] = store._program(user).model_copy(
+        update={"id": old.id + 1, "version": old.version + 1, "split": split}
+    )
+    return get_program(user_id)
+
+
+@app.put("/users/{user_id}/program", response_model=s.Program, responses=NOT_FOUND, tags=["users"])
+def update_program(user_id: int, data: s.ProgramUpdate) -> s.Program:
+    """Mock: saves the edited routine as a new version."""
+    store.user(user_id)
+    old = store.programs[user_id]
+    days = [
+        s.ProgramDay(
+            day=n,
+            exercises=[
+                s.ProgramExercise(
+                    order=i,
+                    exercise_id=x.exercise_id,
+                    exercise_name=store.exercise(x.exercise_id).name_en or store.exercise(x.exercise_id).name,
+                    load_type=store.exercise(x.exercise_id).load_type,
+                    target_sets=x.target_sets,
+                    target_reps=x.target_reps,
+                    target_rpe=x.target_rpe,
+                )
+                for i, x in enumerate(d.exercises, start=1)
+            ],
+        )
+        for n, d in enumerate(data.days, start=1)
+    ]
+    split = data.split or (old.split if len(days) == len(old.days) else s.Split.other.value)
+    store.programs[user_id] = old.model_copy(
+        update={"id": old.id + 1, "version": old.version + 1, "split": split, "days": days}
+    )
+    store.users[user_id] = store.users[user_id].model_copy(update={"days_per_week": len(days)})
+    return get_program(user_id)
 
 
 @app.post(
