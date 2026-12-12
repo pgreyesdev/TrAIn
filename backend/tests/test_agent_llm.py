@@ -17,6 +17,7 @@ from app.agent import agent
 from app.agent.context import prepare_turn
 from app.agent.limits import DailyLimiter
 from app.agent.llm import (
+    MAX_TOKENS,
     AnthropicLLM,
     LLMError,
     LLMReply,
@@ -174,6 +175,26 @@ def test_openai_request_and_reply() -> None:
         },
         {"role": "tool", "tool_call_id": "t1", "content": '{"sesiones":[]}'},
     ]
+
+
+@pytest.mark.parametrize(
+    ("model", "effort"),
+    [
+        ("gpt-6-luna", "none"),
+        ("gpt-5-mini", "low"),
+        ("o4-mini", "low"),
+        ("gpt-4.1-mini", None),
+        ("gpt-test", None),
+    ],
+)
+def test_openai_reasoning_models_get_room_for_text(model: str, effort: str | None) -> None:
+    client = openai_client(SimpleNamespace(content="Hola", tool_calls=None))
+    assert OpenAILLM("sk", model, client=client).complete("sistema", CONVERSATION, [TOOL]).text == "Hola"
+    (call,) = client.chat.completions.calls
+    if effort:
+        assert call["reasoning_effort"] == effort and call["max_completion_tokens"] > MAX_TOKENS
+    else:
+        assert "reasoning_effort" not in call and call["max_completion_tokens"] == MAX_TOKENS
 
 
 def test_openai_errors_become_llm_error() -> None:

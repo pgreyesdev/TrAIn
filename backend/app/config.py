@@ -14,7 +14,7 @@ ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 DEFAULT_DATABASE_URL = "postgresql://train:train@localhost:5432/train"
 DEFAULT_MODELS_DIR = Path(__file__).resolve().parents[2] / "ml" / "artifacts"
 # Model of each provider when LLM_MODEL is empty (T20). Change it in backend/.env.
-DEFAULT_LLM_MODELS = {"anthropic": "claude-haiku-5-5", "openai": "gpt-5-mini"}
+DEFAULT_LLM_MODELS = {"anthropic": "claude-haiku-5-5", "openai": "gpt-6-luna"}
 LLM_KEY_VARS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
 
 log = logging.getLogger(__name__)
