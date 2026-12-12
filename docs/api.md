@@ -1,6 +1,6 @@
 # Contrato de la API app ↔ backend (T03)
 
-Versión **1.1.0** · 06/12/2026 · Pablo (+ Sergio para revisar). 1.1.0 añade `GET /users` y `DELETE /sessions/{session_id}` (T17); 1.2.0, `GET /users/{user_id}/nutrition` (T22); 1.3.0, inicio de sesión con correo o Google (`/auth/*`, T25, §3.10).
+Versión **1.1.0** · 06/12/2026 · Pablo (+ Sergio para revisar). 1.1.0 añade `GET /users` y `DELETE /sessions/{session_id}` (T17); 1.2.0, `GET /users/{user_id}/nutrition` (T22); 1.3.0, inicio de sesión con correo o Google (`/auth/*`, T25, §3.10); 1.4.0, elegir la división y editar la rutina (T26, §3.4b).
 
 Este documento fija cómo se hablan la app Android y el backend para que ambos se desarrollen en paralelo (T13–T14 en el backend, T16–T18 y T21 en la app).
 
@@ -52,6 +52,8 @@ Si este documento y `schemas.py` no coinciden, manda `schemas.py`, y hay que cor
 | POST | `/users` | crear perfil | Sergio |
 | GET | `/users/{user_id}` | Hoy | Sergio |
 | GET | `/users/{user_id}/program` | Registrar | Sergio |
+| PUT · POST | `/users/{user_id}/program` | editor de rutina (T26) | Pablo |
+| GET | `/catalog/splits` | crear perfil, editor de rutina (T26) | Pablo |
 | POST | `/sessions` | Registrar | Sergio |
 | GET | `/users/{user_id}/sessions` | historial, agente | Sergio |
 | DELETE | `/sessions/{session_id}?user_id=` | Registrar (deshacer) | Pablo |
@@ -127,6 +129,7 @@ Añadidos respecto a la lista mínima de `CLAUDE.md`: `/health`, `/catalog/muscl
 - Obligatorios: `weight_kg`, `level`, `goal`, `days_per_week`.
 - `sex`: `H`, `M` u `otro`. `level`: `principiante`, `intermedio`, `avanzado`. `goal`: `fuerza`, `hipertrofia`, `mantenimiento`, `perdida_grasa`.
 - `days_per_week` de 2 a 6: el backend crea el programa con `simulador/programas.py` y guarda el peso en `medida_corporal`.
+- `split` (opcional, T26): una de las divisiones de `GET /catalog/splits` que admita esos días; `null` = la de siempre para esos días (2-3 full body, 4 torso/pierna, 5 weider, 6 PPL). Una combinación imposible (p. ej. `weider` con 3 días) da 422.
 
 `GET /users/{user_id}` →
 
@@ -186,7 +189,43 @@ Programa activo, con todos sus días y el día que toca hoy.
 
 - `next_day`: el siguiente al `program_day` de la última sesión, de forma cíclica; 1 si no hay sesiones.
 - `target_reps` son segundos cuando `load_type = "tiempo"`.
+- `version` (T26): 1 para el primer programa del usuario y +1 en cada cambio.
 - 404 si el usuario no existe o no tiene programa activo.
+
+### 3.4b Elegir y editar la rutina (T26)
+
+`GET /catalog/splits` → divisiones que sabe generar el backend (`programas.PLANTILLAS`):
+
+```json
+[{"split": "full_body", "days_per_week": [2, 3, 4, 5, 6], "default_for": [2, 3]},
+ {"split": "torso_pierna", "days_per_week": [2, 4, 6], "default_for": [4]},
+ {"split": "ppl", "days_per_week": [3, 6], "default_for": [6]},
+ {"split": "weider", "days_per_week": [5], "default_for": [5]}]
+```
+
+`PUT /users/{user_id}/program` → **200** con el `Program` nuevo. La rutina completa editada por el usuario; el día N es `days[N-1]` y el orden es la posición en la lista:
+
+```json
+{
+  "split": null,
+  "days": [
+    {"exercises": [{"exercise_id": 13, "target_sets": 5, "target_reps": 5, "target_rpe": 8.5},
+                   {"exercise_id": 1, "target_sets": 3, "target_reps": 8, "target_rpe": null}]},
+    {"exercises": [{"exercise_id": 7, "target_sets": 3, "target_reps": 10, "target_rpe": 8.0}]}
+  ]
+}
+```
+
+- De 2 a 6 días; de 1 a 12 ejercicios por día y sin repetir ejercicio en un día; `target_sets` de 1 a 10; `target_reps` de 1 a 600 (segundos si es `tiempo`) o `null`; `target_rpe` de 6 a 10 en pasos de 0,5 o `null`. Si no se cumple, 422; un ejercicio que no existe, 404.
+- `split`: `null` mantiene la división actual si no cambia el número de días y si cambia pasa a `otro`.
+
+`POST /users/{user_id}/program` → **201**: genera una rutina nueva con `programas.construir`, con el nivel y el objetivo del usuario:
+
+```json
+{"days_per_week": 3, "split": "ppl"}
+```
+
+Las dos operaciones guardan una **versión nueva**: el programa anterior queda con `activo = false` y `fecha_fin`, y las sesiones pasadas siguen apuntando a él. `usuario.dias_semana` pasa a ser el número de días de la rutina (es una variable de los modelos). El Motor de IA predice por ejercicio con el historial del usuario, así que un ejercicio que se mantiene conserva su historial y uno nuevo empieza sin carga sugerida. `next_day` continúa desde la última sesión de la versión anterior si ese día sigue existiendo. No cambia el esquema de la BD.
 
 ### 3.5 Sesiones
 

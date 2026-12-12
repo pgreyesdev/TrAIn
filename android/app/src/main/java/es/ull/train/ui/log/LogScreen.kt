@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -113,7 +114,7 @@ class WorkoutActions(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LogScreen(repository: TrainRepository) {
+fun LogScreen(repository: TrainRepository, onEditRoutine: () -> Unit = {}) {
     val vm: LogViewModel = viewModel(factory = factory { LogViewModel(repository) })
     val state by vm.state.collectAsStateWithLifecycle()
     val questionnaire by vm.questionnaire.collectAsStateWithLifecycle()
@@ -132,7 +133,7 @@ fun LogScreen(repository: TrainRepository) {
         when {
             saved != null -> SavedContent(
                 saved,
-                names = state.catalog.associate { it.id to it.name },
+                names = state.catalog.associate { it.id to it.displayName },
                 onUndo = { vm.deleteSession(saved.id) },
                 onDone = vm::dismissSaved,
             )
@@ -162,6 +163,7 @@ fun LogScreen(repository: TrainRepository) {
                     onStartEmpty = vm::startEmpty,
                     onDeleteSession = vm::deleteSession,
                     muscleGroups = state.muscleGroups,
+                    onEditRoutine = onEditRoutine,
                 )
             }
         }
@@ -195,6 +197,7 @@ fun StartContent(
     onStartEmpty: () -> Unit = {},
     onDeleteSession: (Long) -> Unit = {},
     muscleGroups: List<MuscleGroup> = emptyList(),
+    onEditRoutine: () -> Unit = {},
 ) {
     val day = program.today
     val exercises = day?.exercises.orEmpty()
@@ -207,19 +210,26 @@ fun StartContent(
     ) {
         item {
             ScreenHeader(
-                eyebrow = "${Labels.split[program.split] ?: program.split} · ${program.days.size} días",
-                title = "Día ${program.nextDay}",
-                subtitle = "${exercises.size} ejercicios · ${exercises.sumOf { it.targetSets }} series en total",
+                eyebrow = "${Labels.split[program.split] ?: program.split} · ${program.days.size} days",
+                title = "Day ${program.nextDay}",
+                subtitle = "${exercises.size} exercises · ${exercises.sumOf { it.targetSets }} sets in total",
             )
         }
-        item { DayStrip(program) }
+        item {
+            DayStrip(program)
+            TextButton(onClick = onEditRoutine, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Tune, contentDescription = null, tint = TrainColors.lime, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(6.dp))
+                Text("Edit routine and exercises", color = TrainColors.lime)
+            }
+        }
         item {
             TrainCard(color = TrainColors.surfaceHigh) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Antes de empezar", style = MaterialTheme.typography.titleMedium)
+                        Text("Before you start", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Cuestionario: ${questionnaire.answeredCount()} de 5 respondidas",
+                            "Questionnaire: ${questionnaire.answeredCount()} of 5 answered",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -227,9 +237,9 @@ fun StartContent(
                     TextButton(onClick = { showQuestions = !showQuestions }) {
                         Text(
                             when {
-                                showQuestions -> "Ocultar"
-                                questionnaire.answeredCount() > 0 -> "Editar"
-                                else -> "Responder"
+                                showQuestions -> "Hide"
+                                questionnaire.answeredCount() > 0 -> "Edit"
+                                else -> "Answer"
                             },
                             color = TrainColors.lime,
                         )
@@ -241,9 +251,9 @@ fun StartContent(
                 }
             }
         }
-        item { SectionLabel("Ejercicios") }
+        item { SectionLabel("Exercises") }
         if (exercises.isEmpty()) {
-            item { Text("No hay ejercicios para este día.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("No exercises for this day.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         items(exercises, key = { it.order }) { ex -> ExerciseRow(ex) }
         item {
@@ -255,17 +265,17 @@ fun StartContent(
                 if (starting) {
                     CircularProgressIndicator(Modifier.size(22.dp), color = TrainColors.onLime, strokeWidth = 2.dp)
                 } else {
-                    Text("Empezar entrenamiento", style = MaterialTheme.typography.titleMedium)
+                    Text("Start workout", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.size(8.dp))
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
                 }
             }
             TextButton(onClick = onStartEmpty, modifier = Modifier.fillMaxWidth()) {
-                Text("O entrena otra cosa (entrenamiento libre)", color = TrainColors.textMuted)
+                Text("Or train something else (free workout)", color = TrainColors.textMuted)
             }
         }
         if (recent.isNotEmpty()) {
-            item { SectionLabel("Últimos entrenamientos") }
+            item { SectionLabel("Recent workouts") }
             items(recent, key = { it.id }) { s -> RecentRow(s, onDelete = { toDelete = s }) }
         }
         item { Spacer(Modifier.size(24.dp)) }
@@ -273,10 +283,10 @@ fun StartContent(
 
     toDelete?.let { s ->
         ConfirmDialog(
-            title = "¿Borrar el entrenamiento?",
-            text = "Se borrará la sesión del ${shortDate(s.date)} con sus ${s.sets.size} series. " +
-                "Las recomendaciones y el progreso se recalculan sin ella.",
-            confirm = "Borrar",
+            title = "Delete the workout?",
+            text = "The session of ${shortDate(s.date)} and its ${s.sets.size} sets will be deleted. " +
+                "Recommendations and progress are recalculated without it.",
+            confirm = "Delete",
             onConfirm = { onDeleteSession(s.id) },
             onDismiss = { toDelete = null },
         )
@@ -352,22 +362,22 @@ private fun RecentRow(session: Session, onDelete: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(
                     buildString {
-                        append(session.programDay?.let { "Día $it" } ?: "Libre")
-                        append(" · $working series")
+                        append(session.programDay?.let { "Day $it" } ?: "Free")
+                        append(" · $working sets")
                         session.durationMin?.let { append(" · $it min") }
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 session.sessionHardness?.let { h ->
                     Text(
-                        "Dureza: ${Labels.hardness.firstOrNull { it.first == h }?.second ?: h}",
+                        "Effort: ${Labels.hardness.firstOrNull { it.first == h }?.second ?: h}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Filled.DeleteOutline, contentDescription = "Borrar sesión", tint = TrainColors.textMuted)
+                Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete session", tint = TrainColors.textMuted)
             }
         }
     }
@@ -390,15 +400,15 @@ fun WorkoutContent(draft: WorkoutDraft, catalog: List<Exercise>, actions: Workou
         ) {
             item {
                 ScreenHeader(
-                    eyebrow = "Entrenando · desde las ${draft.startTime.take(5)}",
-                    title = draft.programDay?.let { "Día $it" } ?: "Entrenamiento libre",
-                    subtitle = "Anota cada serie y márcala al acabarla. Se guarda en el móvil hasta que termines.",
+                    eyebrow = "Training · since ${draft.startTime.take(5)}",
+                    title = draft.programDay?.let { "Day $it" } ?: "Free workout",
+                    subtitle = "Log each set and tick it when you finish it. It is kept on your phone until you finish.",
                 )
             }
             if (draft.exercises.isEmpty()) {
                 item {
                     Text(
-                        "Añade los ejercicios que vayas a hacer.",
+                        "Add the exercises you are going to do.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -415,10 +425,10 @@ fun WorkoutContent(draft: WorkoutDraft, catalog: List<Exercise>, actions: Workou
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("Añadir ejercicio")
+                    Text("Add exercise")
                 }
                 TextButton(onClick = { confirmDiscard = true }, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                    Text("Descartar entrenamiento", color = TrainColors.rest)
+                    Text("Discard workout", color = TrainColors.rest)
                 }
             }
         }
@@ -432,7 +442,7 @@ fun WorkoutContent(draft: WorkoutDraft, catalog: List<Exercise>, actions: Workou
                 Icon(Icons.Filled.Check, contentDescription = null)
                 Spacer(Modifier.size(8.dp))
                 Text(
-                    "Terminar · ${draft.doneSets}/${draft.totalSets} series",
+                    "Finish · ${draft.doneSets}/${draft.totalSets} sets",
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
@@ -444,18 +454,18 @@ fun WorkoutContent(draft: WorkoutDraft, catalog: List<Exercise>, actions: Workou
     }
     if (confirmDiscard) {
         ConfirmDialog(
-            title = "¿Descartar el entrenamiento?",
-            text = "Se perderán las series anotadas y no se guardará nada.",
-            confirm = "Descartar",
+            title = "Discard the workout?",
+            text = "The logged sets will be lost and nothing will be saved.",
+            confirm = "Discard",
             onConfirm = actions.discard,
             onDismiss = { confirmDiscard = false },
         )
     }
     toRemove?.let { i ->
         ConfirmDialog(
-            title = "¿Quitar ${draft.exercises.getOrNull(i)?.name ?: "el ejercicio"}?",
-            text = "Se quitan también sus series de este entrenamiento.",
-            confirm = "Quitar",
+            title = "Remove ${draft.exercises.getOrNull(i)?.name ?: "the exercise"}?",
+            text = "Its sets in this workout are removed too.",
+            confirm = "Remove",
             onConfirm = { actions.removeExercise(i) },
             onDismiss = { toRemove = null },
         )
@@ -474,7 +484,7 @@ private fun ExerciseLogCard(index: Int, e: DraftExercise, actions: WorkoutAction
                 Text(e.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     buildString {
-                        append("Objetivo ${targetText(e.targetSets, e.targetReps, e.loadType)}")
+                        append("Target ${targetText(e.targetSets, e.targetReps, e.loadType)}")
                         e.targetRpe?.let { append(" · RPE ${formatKg(it)}") }
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -482,20 +492,20 @@ private fun ExerciseLogCard(index: Int, e: DraftExercise, actions: WorkoutAction
                 )
             }
             IconButton(onClick = onRemove) {
-                Icon(Icons.Filled.Close, contentDescription = "Quitar ejercicio", tint = TrainColors.textMuted)
+                Icon(Icons.Filled.Close, contentDescription = "Remove exercise", tint = TrainColors.textMuted)
             }
         }
         if (field != LoadField.NONE && (e.suggestedKg != null || e.lastKg != null)) {
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                e.suggestedKg?.let { Pill("Sugerido ${kgText(it, field)}", TrainColors.lime) }
-                e.lastKg?.let { Pill("Última vez ${kgText(it, field)}", TrainColors.textMuted) }
+                e.suggestedKg?.let { Pill("Suggested ${kgText(it, field)}", TrainColors.lime) }
+                e.lastKg?.let { Pill("Last time ${kgText(it, field)}", TrainColors.textMuted) }
             }
         }
         Spacer(Modifier.size(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ColumnLabel("#", Modifier.width(30.dp), TextAlign.Start)
             if (field != LoadField.NONE) ColumnLabel(field.label ?: "", Modifier.weight(1.2f))
-            ColumnLabel(if (timed) "Segundos" else "Reps", Modifier.weight(1f))
+            ColumnLabel(if (timed) "Seconds" else "Reps", Modifier.weight(1f))
             Row(Modifier.weight(0.9f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 ColumnLabel("RPE", Modifier, TextAlign.Center)
                 InfoButton(Help.RPE_TITLE, Help.RPE)
@@ -544,14 +554,14 @@ private fun ExerciseLogCard(index: Int, e: DraftExercise, actions: WorkoutAction
             TextButton(onClick = { actions.addSet(index) }) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = TrainColors.lime)
                 Spacer(Modifier.size(4.dp))
-                Text("Serie", color = TrainColors.lime)
+                Text("Set", color = TrainColors.lime)
             }
             Spacer(Modifier.weight(1f))
             if (e.sets.size > 1) {
                 TextButton(onClick = { actions.removeSet(index, e.sets.lastIndex) }) {
                     Icon(Icons.Filled.Remove, contentDescription = null, modifier = Modifier.size(18.dp), tint = TrainColors.textMuted)
                     Spacer(Modifier.size(4.dp))
-                    Text("Quitar la última", color = TrainColors.textMuted)
+                    Text("Remove last", color = TrainColors.textMuted)
                 }
             }
         }
@@ -560,7 +570,7 @@ private fun ExerciseLogCard(index: Int, e: DraftExercise, actions: WorkoutAction
 
 private fun kgText(kg: Double, field: LoadField) = when (field) {
     LoadField.ADDED -> "+${formatKg(kg)} kg"
-    LoadField.ASSISTANCE -> "${formatKg(kg)} kg asist."
+    LoadField.ASSISTANCE -> "${formatKg(kg)} kg assist."
     else -> "${formatKg(kg)} kg"
 }
 
@@ -579,7 +589,7 @@ private fun ColumnLabel(text: String, modifier: Modifier, align: TextAlign = Tex
 @Composable
 private fun ExercisePickerDialog(catalog: List<Exercise>, onPick: (Exercise) -> Unit, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
-    val filtered = catalog.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
+    val filtered = catalog.filter { query.isBlank() || it.displayName.contains(query.trim(), ignoreCase = true) }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
@@ -589,11 +599,11 @@ private fun ExercisePickerDialog(catalog: List<Exercise>, onPick: (Exercise) -> 
                 .background(TrainColors.surfaceHigh)
                 .padding(16.dp),
         ) {
-            Text("Añadir ejercicio", style = MaterialTheme.typography.titleLarge)
+            Text("Add exercise", style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Buscar") },
+                placeholder = { Text("Search") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
             )
@@ -606,7 +616,7 @@ private fun ExercisePickerDialog(catalog: List<Exercise>, onPick: (Exercise) -> 
                             .clickable { onPick(ex) }
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                     ) {
-                        Text(ex.name, style = MaterialTheme.typography.bodyLarge)
+                        Text(ex.displayName, style = MaterialTheme.typography.bodyLarge)
                         Text(
                             ex.muscleGroup.name,
                             style = MaterialTheme.typography.bodySmall,
@@ -642,28 +652,28 @@ fun FinishContent(
             .padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Terminar entrenamiento", style = MaterialTheme.typography.headlineSmall)
+        Text("Finish workout", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "${draft.doneSets} de ${draft.totalSets} series hechas · ${if (minutes > 600) "más de 10 h" else "$minutes min"}",
+            "${draft.doneSets} of ${draft.totalSets} sets done · ${if (minutes > 600) "over 10 h" else "$minutes min"}",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (draft.doneSets < draft.totalSets) {
             TrainCard(color = TrainColors.surfaceHigh, padding = 12.dp) {
                 Text(
-                    "Las series sin marcar no se guardan.",
+                    "Unticked sets are not saved.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = onMarkAllDone) { Text("Marcar todas como hechas", color = TrainColors.lime) }
+                TextButton(onClick = onMarkAllDone) { Text("Mark all as done", color = TrainColors.lime) }
             }
         }
-        Text("¿Qué tal ha ido?", style = MaterialTheme.typography.titleMedium)
+        Text("How did it go?", style = MaterialTheme.typography.titleMedium)
         PillSelector(Labels.hardness, hardness, { hardness = it })
         OutlinedTextField(
             value = notes,
             onValueChange = { notes = it.take(1000) },
-            label = { Text("Notas (opcional)") },
+            label = { Text("Notes (optional)") },
             minLines = 2,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -676,7 +686,7 @@ fun FinishContent(
             if (saving) {
                 CircularProgressIndicator(Modifier.size(22.dp), color = TrainColors.onLime, strokeWidth = 2.dp)
             } else {
-                Text("Guardar sesión", style = MaterialTheme.typography.titleMedium)
+                Text("Save session", style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -703,9 +713,9 @@ fun SavedContent(session: Session, names: Map<Int, String>, onUndo: () -> Unit =
                 ) {
                     Icon(Icons.Filled.Check, contentDescription = null, tint = TrainColors.onLime, modifier = Modifier.size(40.dp))
                 }
-                Text("Sesión guardada", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 14.dp))
+                Text("Session saved", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 14.dp))
                 Text(
-                    "Tus próximas recomendaciones y tu progreso ya la tienen en cuenta.",
+                    "Your next recommendations and your progress already take it into account.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -716,19 +726,19 @@ fun SavedContent(session: Session, names: Map<Int, String>, onUndo: () -> Unit =
         item {
             TrainCard {
                 Row(Modifier.fillMaxWidth()) {
-                    Stat("${session.sets.size}", "series", Modifier.weight(1f))
-                    Stat(if (volume > 0) "${volume.roundToInt()} kg" else "—", "volumen", Modifier.weight(1f))
-                    Stat(session.durationMin?.let { "$it min" } ?: "—", "duración", Modifier.weight(1f))
+                    Stat("${session.sets.size}", "sets", Modifier.weight(1f))
+                    Stat(if (volume > 0) "${volume.roundToInt()} kg" else "—", "volume", Modifier.weight(1f))
+                    Stat(session.durationMin?.let { "$it min" } ?: "—", "duration", Modifier.weight(1f))
                 }
             }
         }
         items(byExercise.entries.toList(), key = { it.key }) { (_, sets) ->
             val top = sets.maxByOrNull { it.loadKg ?: it.addedKg ?: 0.0 }
             TrainCard(padding = 12.dp) {
-                Text(names[sets.first().exerciseId] ?: "Ejercicio ${sets.first().exerciseId}", style = MaterialTheme.typography.titleSmall)
+                Text(names[sets.first().exerciseId] ?: "Exercise ${sets.first().exerciseId}", style = MaterialTheme.typography.titleSmall)
                 Text(
                     buildString {
-                        append("${sets.size} series")
+                        append("${sets.size} sets")
                         top?.let { t ->
                             when {
                                 t.durationS != null -> append(" · ${sets.maxOf { it.durationS ?: 0 }} s")
@@ -745,18 +755,18 @@ fun SavedContent(session: Session, names: Map<Int, String>, onUndo: () -> Unit =
         }
         item {
             Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(56.dp).padding(top = 4.dp)) {
-                Text("Listo", style = MaterialTheme.typography.titleMedium)
+                Text("Done", style = MaterialTheme.typography.titleMedium)
             }
             TextButton(onClick = { confirmUndo = true }, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-                Text("Deshacer: borrar esta sesión", color = TrainColors.rest)
+                Text("Undo: delete this session", color = TrainColors.rest)
             }
         }
     }
     if (confirmUndo) {
         ConfirmDialog(
-            title = "¿Borrar la sesión?",
-            text = "Se borrará la sesión que acabas de guardar con todas sus series.",
-            confirm = "Borrar",
+            title = "Delete the session?",
+            text = "The session you just saved will be deleted with all its sets.",
+            confirm = "Delete",
             onConfirm = onUndo,
             onDismiss = { confirmUndo = false },
         )

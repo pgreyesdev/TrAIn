@@ -19,8 +19,10 @@ from psycopg_pool import ConnectionPool, PoolTimeout
 
 log = logging.getLogger(__name__)
 
-DB_UNAVAILABLE = "Base de datos no disponible"
-NO_SCHEMA = "La base de datos no tiene el esquema de TrAIn: créala con `bash scripts/crear_bd_demo.sh` (T08)"
+DB_UNAVAILABLE = "Database not available"
+NO_SCHEMA = (
+    "The database does not have the TrAIn schema: create it with `bash scripts/crear_bd_demo.sh` (T08)"
+)
 
 
 def create_pool(database_url: str) -> ConnectionPool:

@@ -54,7 +54,7 @@ def test_fat_loss_deficit_is_moderate() -> None:
 def test_without_height_only_weight_targets() -> None:
     r = n.plan(n.NutritionInput(weight_kg=70, goal="fuerza"), TODAY)
     assert r.method == "solo_peso" and r.energy_kcal is r.fat_g is r.carbs_g is None
-    assert any("altura" in x for x in r.notes)
+    assert any("height" in x for x in r.notes)
 
 
 def test_age_and_unknown_sex() -> None:
@@ -75,7 +75,7 @@ def test_endpoint(db_client) -> None:
     assert body["weight_kg"] == 60 and body["goal"] == NEW_USER["goal"]
     assert body["method"] == "mifflin_st_jeor" and body["energy_kcal"] > 1500
     assert body["water_training_l"] == round(body["water_rest_l"] + 0.6, 1)
-    assert body["disclaimer"].startswith("Pautas orientativas")
+    assert body["disclaimer"].startswith("General guidelines")
 
     program, day = first_day(db_client, user["id"])
     db_client.post("/sessions", json=session_body(user, program, day, "2026-11-30", duration_min=120))

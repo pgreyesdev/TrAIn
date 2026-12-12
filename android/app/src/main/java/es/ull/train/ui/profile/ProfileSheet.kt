@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,7 +42,13 @@ import es.ull.train.ui.theme.TrainColors
 /** Perfil del usuario activo, la cuenta con la que se ha entrado y cerrar sesión (T25). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileSheet(repository: TrainRepository, signedIn: SignedInUser?, onSwitchUser: () -> Unit, onDismiss: () -> Unit) {
+fun ProfileSheet(
+    repository: TrainRepository,
+    signedIn: SignedInUser?,
+    onSwitchUser: () -> Unit,
+    onDismiss: () -> Unit,
+    onEditRoutine: () -> Unit = {},
+) {
     var user by remember { mutableStateOf<User?>(null) }
     var program by remember { mutableStateOf<Program?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -53,7 +61,7 @@ fun ProfileSheet(repository: TrainRepository, signedIn: SignedInUser?, onSwitchU
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = TrainColors.surface,
     ) {
-        ProfileContent(repository.userId, user, program, error, onSwitchUser, signedIn)
+        ProfileContent(repository.userId, user, program, error, onSwitchUser, signedIn, onEditRoutine)
     }
 }
 
@@ -65,15 +73,16 @@ fun ProfileContent(
     error: String?,
     onSwitchUser: () -> Unit = {},
     signedIn: SignedInUser? = null,
+    onEditRoutine: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("USUARIO $userId", style = MaterialTheme.typography.labelMedium, color = TrainColors.lime)
+        Text("USER $userId", style = MaterialTheme.typography.labelMedium, color = TrainColors.lime)
         if (signedIn != null && !signedIn.isDemo) {
             Text(
-                listOfNotNull(signedIn.name, signedIn.email).joinToString(" · ").ifBlank { "Cuenta de TrAIn" },
+                listOfNotNull(signedIn.name, signedIn.email).joinToString(" · ").ifBlank { "TrAIn account" },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -86,16 +95,16 @@ fun ProfileContent(
                 )
                 TrainCard {
                     Row(Modifier.fillMaxWidth()) {
-                        Stat(user.weightKg?.let { "${formatKg(it)} kg" } ?: "—", "peso", Modifier.weight(1f))
-                        Stat(user.heightCm?.let { "${formatKg(it)} cm" } ?: "—", "altura", Modifier.weight(1f))
-                        Stat(user.daysPerWeek?.let { "$it" } ?: "—", "días/semana", Modifier.weight(1f))
+                        Stat(user.weightKg?.let { "${formatKg(it)} kg" } ?: "—", "weight", Modifier.weight(1f))
+                        Stat(user.heightCm?.let { "${formatKg(it)} cm" } ?: "—", "height", Modifier.weight(1f))
+                        Stat(user.daysPerWeek?.let { "$it" } ?: "—", "days/week", Modifier.weight(1f))
                     }
                 }
                 Text(
                     buildString {
-                        program?.let { append("Rutina ${Labels.split[it.split] ?: it.split} desde el ${formatDate(it.startDate)}. ") }
-                        append("Alta el ${formatDate(user.signupDate)}")
-                        if (user.synthetic) append(" · usuario de demo (sintético)")
+                        program?.let { append("${Labels.split[it.split] ?: it.split} routine since ${formatDate(it.startDate)}. ") }
+                        append("Joined ${formatDate(user.signupDate)}")
+                        if (user.synthetic) append(" · demo user (synthetic)")
                         append(".")
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -106,14 +115,19 @@ fun ProfileContent(
             else -> CircularProgressIndicator(Modifier.size(28.dp))
         }
         Spacer(Modifier.size(4.dp))
+        Button(onClick = onEditRoutine, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
+            Text("Edit routine and exercises")
+        }
         OutlinedButton(onClick = onSwitchUser, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
             Text(
                 when {
-                    signedIn == null -> "Cambiar de usuario"
-                    signedIn.isDemo -> "Salir del modo demo"
-                    else -> "Cerrar sesión"
+                    signedIn == null -> "Switch user"
+                    signedIn.isDemo -> "Leave demo mode"
+                    else -> "Sign out"
                 }
             )
         }

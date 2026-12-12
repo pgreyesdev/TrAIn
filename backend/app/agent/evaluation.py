@@ -53,7 +53,7 @@ RESULTS_DIR = BACKEND_DIR / "evaluation" / "results"
 MAX_WORDS = 200  # the system prompt asks for 150 at most; some margin for lists and data
 CORRECT_GOAL = 0.80  # acta de constitución: >= 80 % of correct answers
 # Placeholders of the questions for the offline check (``run`` uses the user's own exercises).
-OFFLINE_VALUES = {"exercise": "press banca", "exercise2": "sentadilla"}
+OFFLINE_VALUES = {"exercise": "barbell bench press", "exercise2": "barbell back squat"}
 CSV_COLUMNS = [
     "id", "categoria", "pregunta", "respuesta", "proveedor", "modelo", "estado", "herramientas",
     "fragmentos", "segundos", "palabras", "deriva_llm", "comprobaciones", "auto_ok", "referencia",
@@ -211,13 +211,13 @@ def user_context(
         today = last + dt.timedelta(days=1)
     rows = conn.execute(
         """
-        SELECT e.nombre_es FROM rendimiento_ejercicio r JOIN ejercicio e ON e.id = r.ejercicio_id
+        SELECT e.nombre_en FROM rendimiento_ejercicio r JOIN ejercicio e ON e.id = r.ejercicio_id
         WHERE r.usuario_id = %s AND r.fecha >= %s AND r.fecha < %s
-        GROUP BY e.nombre_es ORDER BY count(*) DESC, e.nombre_es LIMIT 2
+        GROUP BY e.nombre_en ORDER BY count(*) DESC, e.nombre_en LIMIT 2
         """,
         (user_id, today - dt.timedelta(days=90), today),
     ).fetchall()
-    names = [r["nombre_es"] for r in rows]
+    names = [r["nombre_en"] for r in rows]
     names += [OFFLINE_VALUES["exercise"], OFFLINE_VALUES["exercise2"]][len(names) :]
     return today, {"exercise": names[0].lower(), "exercise2": names[1].lower()}
 

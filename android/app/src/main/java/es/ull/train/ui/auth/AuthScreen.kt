@@ -62,6 +62,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import es.ull.train.data.AuthRepository
 import es.ull.train.data.User
 import es.ull.train.data.UserSummary
+import es.ull.train.data.SplitOption
 import es.ull.train.data.UsersRepository
 import es.ull.train.ui.common.ErrorBox
 import es.ull.train.ui.common.Labels
@@ -101,21 +102,22 @@ data class AuthUiState(
     val formProblems: List<String> = emptyList(),
     val demoUsers: Loadable<List<UserSummary>> = Loadable.Loading,
     val demoQuery: String = "",
+    val splits: List<SplitOption> = emptyList(),
 )
 
 private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 
 fun loginProblems(email: String, password: String): String? = when {
-    !EMAIL.matches(email.trim()) -> "Escribe un correo válido."
-    password.isEmpty() -> "Escribe tu contraseña."
+    !EMAIL.matches(email.trim()) -> "Enter a valid email."
+    password.isEmpty() -> "Enter your password."
     else -> null
 }
 
 fun registerProblems(email: String, password: String, password2: String): String? = when {
-    !EMAIL.matches(email.trim()) -> "Escribe un correo válido."
-    password.length < 8 -> "La contraseña debe tener al menos 8 caracteres."
-    password.length > 128 -> "La contraseña es demasiado larga."
-    password != password2 -> "Las contraseñas no coinciden."
+    !EMAIL.matches(email.trim()) -> "Enter a valid email."
+    password.length < 8 -> "The password must be at least 8 characters long."
+    password.length > 128 -> "The password is too long."
+    password != password2 -> "The passwords don't match."
     else -> null
 }
 
@@ -131,6 +133,7 @@ class AuthViewModel(
         viewModelScope.launch {
             auth.config().onSuccess { c -> _state.update { it.copy(googleClientId = c.googleClientId?.ifBlank { null }) } }
         }
+        viewModelScope.launch { users.splits().onSuccess { list -> _state.update { it.copy(splits = list) } } }
         viewModelScope.launch {
             val legacy = auth.legacyUser()
             _state.update { it.copy(legacyUser = legacy) }
@@ -226,7 +229,7 @@ class AuthViewModel(
         viewModelScope.launch {
             val result = call()
             _state.update { it.copy(busy = false) }
-            result.onFailure { onError(it.message ?: "No se pudo entrar.") }
+            result.onFailure { onError(it.message ?: "Could not sign in.") }
         }
     }
 }
@@ -239,23 +242,23 @@ suspend fun googleIdToken(context: Context, serverClientId: String): Result<Stri
     if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
         Result.success(GoogleIdTokenCredential.createFrom(credential.data).idToken)
     } else {
-        Result.failure(Exception("Google no ha devuelto una cuenta."))
+        Result.failure(Exception("Google did not return an account."))
     }
 } catch (e: GetCredentialCancellationException) {
     Result.failure(CancellationByUser())
 } catch (e: NoCredentialException) {
-    Result.failure(Exception("No hay ninguna cuenta de Google en el móvil. Añade una en Ajustes."))
+    Result.failure(Exception("There is no Google account on this phone. Add one in Settings."))
 } catch (e: GetCredentialException) {
     val config = e.message.orEmpty().contains("28444") || e.message.orEmpty().contains("Developer console")
     Result.failure(
         Exception(
-            if (config) "Google no reconoce esta app: falta registrar su huella SHA-1 en Google Cloud."
-            else "No se pudo entrar con Google (${e.message ?: e.type})."
+            if (config) "Google does not recognise this app: its SHA-1 fingerprint is not registered in Google Cloud."
+            else "Could not sign in with Google (${e.message ?: e.type})."
         )
     )
 }
 
-class CancellationByUser : Exception("Cancelado")
+class CancellationByUser : Exception("Cancelled")
 
 @Composable
 fun AuthScreen(auth: AuthRepository, users: UsersRepository, onDemo: (Long) -> Unit) {
@@ -284,13 +287,14 @@ fun AuthScreen(auth: AuthRepository, users: UsersRepository, onDemo: (Long) -> U
                 onChange = vm::updateForm,
                 onSubmit = { vm.finishProfile() },
                 onBack = vm::back,
-                backLabel = "Volver",
-                submitLabel = "Crear cuenta y empezar",
+                backLabel = "Back",
+                submitLabel = "Create account and start",
+                splits = state.splits,
                 header = state.legacyUser?.let { legacy -> { LegacyCard(legacy, state.busy) { vm.finishProfile(legacy.id) } } },
             )
             AuthStep.DEMO -> Column {
                 IconButton(onClick = vm::back, modifier = Modifier.padding(start = 8.dp, top = 8.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
                 when (val demo = state.demoUsers) {
                     Loadable.Loading -> LoadingBox()
@@ -314,27 +318,27 @@ fun LoginContent(
     AuthColumn {
         ScreenHeader(
             eyebrow = "TrAIn",
-            title = "Tu entrenador personal",
-            subtitle = "Entra para ver tu recomendación de hoy, registrar entrenamientos y hablar con el entrenador.",
+            title = "Your personal trainer",
+            subtitle = "Sign in to see today's recommendation, log workouts and talk to the coach.",
         )
         EmailField(state.email) { v -> onEdit { it.copy(email = v) } }
-        PasswordField("Contraseña", state.password, ImeAction.Done, onDone = onLogin) { v -> onEdit { it.copy(password = v) } }
+        PasswordField("Password", state.password, ImeAction.Done, onDone = onLogin) { v -> onEdit { it.copy(password = v) } }
         ErrorText(state.error)
-        PrimaryButton("Entrar", state.busy, onLogin)
+        PrimaryButton("Sign in", state.busy, onLogin)
         if (state.googleClientId != null) {
             OrDivider()
             GoogleButton(state.busy, onGoogle)
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text("¿No tienes cuenta?", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = onRegister, enabled = !state.busy) { Text("Crear cuenta", color = TrainColors.lime) }
+            Text("No account?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = onRegister, enabled = !state.busy) { Text("Create account", color = TrainColors.lime) }
         }
         HorizontalDivider(color = TrainColors.outline, modifier = Modifier.padding(vertical = 4.dp))
         OutlinedButton(onClick = onDemo, enabled = !state.busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Text("Probar con un usuario de demo")
+            Text("Try a demo user")
         }
         Text(
-            "Los usuarios de demo traen meses de historial sintético y no necesitan cuenta.",
+            "Demo users come with months of synthetic history and need no account.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -352,25 +356,25 @@ fun RegisterContent(
     onBack: () -> Unit,
 ) {
     AuthColumn {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver") }
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
         ScreenHeader(
-            eyebrow = "Nueva cuenta",
-            title = "Crea tu cuenta",
-            subtitle = "Después te pregunto lo básico para preparar tu rutina.",
+            eyebrow = "New account",
+            title = "Create your account",
+            subtitle = "Next I'll ask you the basics to build your routine.",
         )
         OutlinedTextField(
             value = state.name,
             onValueChange = { v -> onEdit { it.copy(name = v.take(80)) } },
-            label = { Text("Nombre (opcional)") },
+            label = { Text("Name (optional)") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )
         EmailField(state.email) { v -> onEdit { it.copy(email = v) } }
-        PasswordField("Contraseña (mínimo 8 caracteres)", state.password, ImeAction.Next) { v -> onEdit { it.copy(password = v) } }
-        PasswordField("Repite la contraseña", state.password2, ImeAction.Done, onDone = onContinue) { v -> onEdit { it.copy(password2 = v) } }
+        PasswordField("Password (at least 8 characters)", state.password, ImeAction.Next) { v -> onEdit { it.copy(password = v) } }
+        PasswordField("Repeat the password", state.password2, ImeAction.Done, onDone = onContinue) { v -> onEdit { it.copy(password2 = v) } }
         ErrorText(state.error)
-        PrimaryButton("Continuar", state.busy, onContinue)
+        PrimaryButton("Continue", state.busy, onContinue)
         if (state.googleClientId != null) {
             OrDivider()
             GoogleButton(state.busy, onGoogle)
@@ -381,15 +385,15 @@ fun RegisterContent(
 @Composable
 private fun LegacyCard(user: User, busy: Boolean, onLink: () -> Unit) {
     TrainCard {
-        Text("Ya tienes un perfil en este móvil", style = MaterialTheme.typography.titleMedium)
+        Text("You already have a profile on this phone", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Usuario ${user.id} · ${Labels.level[user.level] ?: user.level} · ${Labels.goal[user.goal] ?: user.goal}. " +
-                "Úsalo con tu cuenta para conservar tu historial, o crea un perfil nuevo abajo.",
+            "User ${user.id} · ${Labels.level[user.level] ?: user.level} · ${Labels.goal[user.goal] ?: user.goal}. " +
+                "Use it with your account to keep your history, or create a new profile below.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
         )
-        Button(onClick = onLink, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Usar mi perfil ${user.id}") }
+        Button(onClick = onLink, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Use my profile ${user.id}") }
     }
 }
 
@@ -406,7 +410,7 @@ private fun EmailField(value: String, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = { onChange(it.trim().take(254)) },
-        label = { Text("Correo electrónico") },
+        label = { Text("Email") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         modifier = Modifier.fillMaxWidth(),
@@ -426,7 +430,7 @@ private fun PasswordField(label: String, value: String, ime: ImeAction, onDone: 
             IconButton(onClick = { visible = !visible }) {
                 Icon(
                     if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                    contentDescription = if (visible) "Ocultar contraseña" else "Mostrar contraseña",
+                    contentDescription = if (visible) "Hide password" else "Show password",
                 )
             }
         },
@@ -453,7 +457,7 @@ private fun PrimaryButton(text: String, busy: Boolean, onClick: () -> Unit) {
 private fun OrDivider() {
     Row(verticalAlignment = Alignment.CenterVertically) {
         HorizontalDivider(Modifier.weight(1f), color = TrainColors.outline)
-        Text("o", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
+        Text("or", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
         HorizontalDivider(Modifier.weight(1f), color = TrainColors.outline)
     }
 }
@@ -465,6 +469,6 @@ private fun GoogleButton(busy: Boolean, onClick: () -> Unit) {
             Text("G", fontWeight = FontWeight.Bold, color = TrainColors.info, style = MaterialTheme.typography.titleLarge)
         }
         Spacer(Modifier.size(10.dp))
-        Text("Continuar con Google", style = MaterialTheme.typography.titleMedium, color = TrainColors.text)
+        Text("Continue with Google", style = MaterialTheme.typography.titleMedium, color = TrainColors.text)
     }
 }

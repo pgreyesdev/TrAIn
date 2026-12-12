@@ -5,6 +5,7 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -30,6 +31,15 @@ interface TrainApi {
 
     @GET("users/{userId}/program")
     suspend fun program(@Path("userId") userId: Long): Program
+
+    @POST("users/{userId}/program")
+    suspend fun generateProgram(@Path("userId") userId: Long, @Body request: ProgramGenerate): Program
+
+    @PUT("users/{userId}/program")
+    suspend fun updateProgram(@Path("userId") userId: Long, @Body request: ProgramUpdate): Program
+
+    @GET("catalog/splits")
+    suspend fun splits(): List<SplitOption>
 
     @POST("sessions")
     suspend fun createSession(@Body session: SessionCreate): Session

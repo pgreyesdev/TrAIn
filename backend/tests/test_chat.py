@@ -42,7 +42,7 @@ def ask(client: TestClient, user: dict, message: str = "¿Subo peso?", **extra) 
 
 
 def bench_name(client: TestClient) -> str:
-    return next(x["name"] for x in client.get("/catalog/exercises").json() if x["id"] == 1)
+    return next(x["name_en"] for x in client.get("/catalog/exercises").json() if x["id"] == 1)
 
 
 # --- Status of the reply ------------------------------------------------------------
@@ -84,7 +84,7 @@ def test_chat_with_tools(db_client: TestClient, user: dict) -> None:
     assert progress["primera"]["carga_top_kg"] == 50 and progress["ultima"]["carga_top_kg"] == 52.5
     assert progress["cambio_e1rm_kg"] > 0
     # The knowledge base and the safety rules are in the system prompt (T19).
-    assert "## Base de conocimiento" in llm.calls[0]["system"]
+    assert "## Knowledge base" in llm.calls[0]["system"]
 
 
 def test_no_api_key(db_client: TestClient, user: dict) -> None:
@@ -156,7 +156,7 @@ def test_pain_reply_always_refers_to_a_professional(db_client: TestClient, user:
     db_client.app.state.llm = ScriptedLLM(LLMReply("Prueba a bajar la carga."))
     body = ask(db_client, user, "Me duele la rodilla al hacer sentadilla")
     assert body["status"] == "ok" and body["reply"].startswith("Prueba a bajar la carga.")
-    assert "fisioterapeut" in body["reply"]
+    assert "physiotherapist" in body["reply"]
 
 
 def test_unknown_user_is_404(db_client: TestClient) -> None:
@@ -189,11 +189,11 @@ def test_find_exercise(db_client: TestClient, conn: psycopg.Connection, user: di
     assert tools.find_exercise("Press banca con barra").id == 1
     assert tools.find_exercise("PRESS DE BANCA").id == 1
     assert tools.find_exercise("barbell bench press").id == 1
-    assert tools.find_exercise("dominadas").name == "Dominadas"
+    assert tools.find_exercise("dominadas").name_en == "Pull-ups"
     with pytest.raises(ToolError, match="varios ejercicios"):
         tools.find_exercise("elevaciones laterales")  # two in the catalog, none done
     program, day = first_day(db_client, user["id"])
-    squats = [x for x in day["exercises"] if "Sentadilla" in x["exercise_name"]]
+    squats = [x for x in day["exercises"] if "Squat" in x["exercise_name"]]
     if len(squats) == 1:  # among several matches, the one the user has done wins
         assert tools.find_exercise("sentadilla").id == squats[0]["exercise_id"]
 
@@ -206,7 +206,7 @@ def test_history_tool_filters(db_client: TestClient, conn: psycopg.Connection, u
     assert all(len(x["ejercicios"]) == 1 for x in only["sesiones"]) and len(only["sesiones"]) == 2
     assert tools.get_history(exercise="dominadas")["sesiones"] == []
     assert tools.get_progress("dominadas") == {
-        "ejercicio": "Dominadas",
+        "ejercicio": "Pull-ups",
         "dias": 90,
         "sesiones": 0,
         "puntos": [],

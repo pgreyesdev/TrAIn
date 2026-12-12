@@ -37,13 +37,12 @@ Conn = Annotated[psycopg.Connection, Depends(get_conn)]
 NOT_FOUND = {404: {"model": s.ErrorResponse, "description": "Not found"}}
 
 NO_API_KEY_REPLY = (
-    "El chat no está disponible: falta configurar la clave del asistente en el servidor. "
-    "Mientras tanto, en la pantalla Hoy tienes tu recomendación con su explicación."
+    "The chat is not available: the assistant's key is not configured on the server. "
+    "Meanwhile, the Today screen has your recommendation with its explanation."
 )
-LIMIT_REPLY = "Has llegado al límite de mensajes de hoy. Vuelve mañana y seguimos."
+LIMIT_REPLY = "You have reached today's message limit. Come back tomorrow and we'll carry on."
 ERROR_REPLY = (
-    "Ahora mismo no puedo responder: el asistente no está disponible o ha tardado demasiado. "
-    "Inténtalo de nuevo en un momento."
+    "I can't answer right now: the assistant is not available or took too long. Please try again in a moment."
 )
 
 

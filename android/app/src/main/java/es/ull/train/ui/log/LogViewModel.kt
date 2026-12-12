@@ -17,6 +17,7 @@ import es.ull.train.ui.common.toLoadable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -44,7 +45,11 @@ class LogViewModel(private val repository: TrainRepository) : ViewModel() {
 
     val questionnaire: StateFlow<Questionnaire> = repository.questionnaire
 
-    init { load() }
+    init {
+        load()
+        // T26: si se edita la rutina, el día que toca y sus ejercicios cambian.
+        viewModelScope.launch { repository.dataVersion.drop(1).collect { refreshProgram() } }
+    }
 
     fun load() {
         _state.update { it.copy(program = Loadable.Loading) }
@@ -97,7 +102,7 @@ class LogViewModel(private val repository: TrainRepository) : ViewModel() {
         val draft = _state.value.draft ?: return
         val timed = exercise.loadType == "tiempo"
         val reps = if (timed) 30 else exercise.repsMax ?: 10
-        val new = Workouts.exercise(exercise.id, exercise.name, exercise.loadType, 3, reps, null)
+        val new = Workouts.exercise(exercise.id, exercise.displayName, exercise.loadType, 3, reps, null)
         setDraft(draft.copy(exercises = draft.exercises + new))
     }
 
@@ -138,7 +143,7 @@ class LogViewModel(private val repository: TrainRepository) : ViewModel() {
                     _state.update { it.copy(draft = null, saving = false, finishing = false, saved = session) }
                     refreshProgram()
                 }
-                .onFailure { e -> _state.update { it.copy(saving = false, problems = listOf(e.message ?: "No se pudo guardar.")) } }
+                .onFailure { e -> _state.update { it.copy(saving = false, problems = listOf(e.message ?: "Could not save.")) } }
         }
     }
 
@@ -150,7 +155,7 @@ class LogViewModel(private val repository: TrainRepository) : ViewModel() {
                     _state.update {
                         it.copy(
                             saved = it.saved?.takeIf { s -> s.id != sessionId },
-                            message = "Sesión borrada.",
+                            message = "Session deleted.",
                         )
                     }
                     refreshProgram()

@@ -19,3 +19,9 @@ def list_exercises(conn: Conn) -> list[s.Exercise]:
 @router.get("/muscle-groups", response_model=list[s.MuscleGroup])
 def list_muscle_groups(conn: Conn) -> list[s.MuscleGroup]:
     return repo.list_muscle_groups(conn)
+
+
+@router.get("/splits", response_model=list[s.SplitOption])
+def list_splits() -> list[s.SplitOption]:
+    """Splits the routine generator can build and their days per week (T26)."""
+    return s.split_options()

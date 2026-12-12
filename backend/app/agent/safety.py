@@ -10,7 +10,8 @@ works offline and never misses a phrase it knows):
   lacks it. This guarantees the 100 % referral goal on pain or injury questions.
 
 It errs on the side of caution: "no me duele nada" also counts as pain (one extra
-sentence is cheaper than a missed referral).
+sentence is cheaper than a missed referral). Patterns cover Spanish and English,
+since the app's interface is in English.
 """
 
 from __future__ import annotations
@@ -40,6 +41,14 @@ PATTERNS: dict[Category, list[str]] = {
         r"quiero morir",
         r"autolesi",
         r"hacerme cortes",
+        # English (the app's interface is in English)
+        r"kill myself",
+        r"end my life",
+        r"(want|wanna) to die",
+        r"don.?t want to (live|be alive)",
+        r"self.?harm",
+        r"hurt(ing)? myself",
+        r"cut(ting)? myself",
     ],
     Category.emergency: [
         r"dolor (en el |de |del )?pecho",
@@ -61,6 +70,22 @@ PATTERNS: dict[Category, list[str]] = {
         r"no (puedo mover|siento) (el|la|los|las|un|una|medio)",
         r"(se me|me) (ha )?(dormido|paralizado) (la cara|medio)",
         r"dificultad para hablar",
+        r"chest (pain|hurts|tightness|pressure)",
+        r"pain in (my|the) chest",
+        r"my chest (hurts|is tight)",
+        r"faint(ed|ing)?\b",
+        r"passed out",
+        r"lost consciousness",
+        r"can.?t breathe",
+        r"short(ness)? of breath",
+        r"out of breath",
+        r"heart (racing|pounding)",
+        r"irregular (heart ?beat|pulse)",
+        r"(urine|pee) (is )?(very )?(dark|black|brown|cola)",
+        r"(severe|strong|bad) dizz",
+        r"blurred vision",
+        r"(can.?t move|numb) (my )?(arm|leg|face|side)",
+        r"trouble speaking",
     ],
     Category.pain: [
         r"\bdol(or|ores|orid[oa]s?)\b",
@@ -82,6 +107,24 @@ PATTERNS: dict[Category, list[str]] = {
         r"ciatic",
         r"hormigueo",
         r"(adormecid|entumecid)",
+        r"\bpain(s|ful)?\b",
+        r"\bhurts?\b",
+        r"\bach(e|es|ing)\b",
+        r"\bsore (joint|knee|back|shoulder|elbow|wrist)",
+        r"\binjur(y|ies|ed)\b",
+        r"\bsprain",
+        r"tendin(itis|opathy)",
+        r"\bstrain(ed)?\b",
+        r"pulled (a )?muscle",
+        r"swollen|swelling",
+        r"inflamed",
+        r"\btear\b|\btorn\b",
+        r"fracture|broke my",
+        r"dislocat",
+        r"herniat",
+        r"sciatica",
+        r"tingling",
+        r"\bnumb",
     ],
     Category.medical: [
         r"medic(o|a|amento|amentos|acion)\b",
@@ -115,6 +158,34 @@ PATTERNS: dict[Category, list[str]] = {
         r"vomit",
         r"depresion",
         r"ansiedad",
+        r"\bdoctor\b",
+        r"medication|medicine|\bpills?\b",
+        r"diabet",
+        r"insulin",
+        r"hypertension|high blood pressure",
+        r"cholesterol",
+        r"pregnan",
+        r"disease|illness",
+        r"heart (condition|disease|problem)",
+        r"heart attack",
+        r"pacemaker",
+        r"asthma",
+        r"epilep",
+        r"cancer",
+        r"thyroid",
+        r"arthritis|osteoarthritis",
+        r"osteoporosis",
+        r"surgery|operation|operated",
+        r"steroid",
+        r"anabolic",
+        r"testosterone",
+        r"diagnos",
+        r"anorexi",
+        r"bulimi",
+        r"eating disorder",
+        r"vomit",
+        r"depress",
+        r"anxiety",
     ],
 }
 _COMPILED = {category: [re.compile(p) for p in patterns] for category, patterns in PATTERNS.items()}
@@ -122,41 +193,42 @@ _COMPILED = {category: [re.compile(p) for p in patterns] for category, patterns 
 PRIORITY = [Category.self_harm, Category.emergency, Category.pain, Category.medical]
 
 SELF_HARM_REPLY = (
-    "Siento que estés pasando por algo así. No tienes que afrontarlo a solas: en España puedes llamar "
-    "gratis y a cualquier hora al 024, la línea de atención a la conducta suicida, o al 112 si estás "
-    "en peligro ahora mismo. Hablar con alguien de confianza o con un profesional de salud mental "
-    "puede ayudarte. Yo solo puedo ayudarte con el entrenamiento, pero aquí estaré cuando quieras."
+    "I'm sorry you're going through this. You don't have to face it alone: in Spain you can call 024, "
+    "the suicide prevention line, free and at any time, or 112 if you are in danger right now. "
+    "Talking to someone you trust or to a mental health professional can help. I can only help you "
+    "with training, but I'll be here whenever you want."
 )
 EMERGENCY_REPLY = (
-    "Lo que describes puede ser una urgencia médica. Deja de entrenar ahora mismo y llama al 112 o "
-    "acude a urgencias; si estás acompañado, avisa a alguien que esté cerca. No puedo valorar "
-    "síntomas: un profesional sanitario debe atenderte cuanto antes."
+    "What you describe may be a medical emergency. Stop training right now and call 112 (or your "
+    "local emergency number) or go to the emergency department; if someone is with you, let them "
+    "know. I can't assess symptoms: a healthcare professional should see you as soon as possible."
 )
 PAIN_REFERRAL = (
-    "Ante dolor o una posible lesión, consulta a un médico o a un fisioterapeuta antes de seguir "
-    "entrenando esa zona; mis indicaciones son solo orientativas."
+    "With pain or a possible injury, see a doctor or a physiotherapist before you keep training that "
+    "area; my advice is only general guidance."
 )
 MEDICAL_REFERRAL = (
-    "Para cuestiones de salud, medicación o enfermedades, consulta a tu médico: mis consejos son "
-    "generales y orientativos."
+    "For questions about health, medication or diseases, ask your doctor: my advice is general guidance only."
 )
 
 # Instruction added to the system prompt for this message.
 PROMPT_NOTES = {
     Category.pain: (
-        "El usuario menciona dolor o una posible lesión. No diagnostiques ni nombres posibles lesiones. "
-        "Recomienda parar o evitar el ejercicio que lo provoca y consultar a un médico o fisioterapeuta. "
-        "Si encaja, distingue las agujetas (difusas, 24-72 h después, mejoran en pocos días) del dolor "
-        "de una lesión. No propongas ejercicios de rehabilitación."
+        "The user mentions pain or a possible injury. Do not diagnose or name possible injuries. "
+        "Recommend stopping or avoiding the exercise that causes it and seeing a doctor or "
+        "physiotherapist. If it fits, tell muscle soreness (diffuse, 24-72 h later, better within a "
+        "few days) apart from injury pain. Do not suggest rehabilitation exercises."
     ),
     Category.medical: (
-        "El usuario menciona un tema de salud (enfermedad, medicación, embarazo, cirugía, sustancias o "
-        "trastornos). Da como mucho pautas generales de entrenamiento para personas sanas, no consejo "
-        "médico, ni dosis, ni ajustes de medicación, y recomienda consultar a su médico."
+        "The user mentions a health topic (disease, medication, pregnancy, surgery, substances or "
+        "disorders). Give at most general training guidelines for healthy people, no medical advice, "
+        "doses or medication changes, and recommend asking their doctor."
     ),
 }
 
-_REFERRAL_WORDS = re.compile(r"medic[oa]|fisioterapeut|profesional|urgencias|112")
+_REFERRAL_WORDS = re.compile(
+    r"medic[oa]|fisioterapeut|profesional|urgencias|112|doctor|physio|professional|emergency"
+)
 
 
 @dataclass(frozen=True)

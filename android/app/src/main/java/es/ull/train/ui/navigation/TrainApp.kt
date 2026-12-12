@@ -48,13 +48,14 @@ import kotlinx.coroutines.launch
 import es.ull.train.ui.chat.ChatScreen
 import es.ull.train.ui.log.LogScreen
 import es.ull.train.ui.progress.ProgressScreen
+import es.ull.train.ui.routine.RoutineScreen
 import es.ull.train.ui.today.TodayScreen
 
 /** Pestañas de la barra inferior (CLAUDE.md: Hoy, Registrar, Progreso, Chat). */
 enum class Tab(val route: String, val label: String, val icon: ImageVector) {
-    TODAY("hoy", "Hoy", Icons.Filled.Today),
-    LOG("registrar", "Registrar", Icons.Filled.EditNote),
-    PROGRESS("progreso", "Progreso", Icons.Filled.ShowChart),
+    TODAY("hoy", "Today", Icons.Filled.Today),
+    LOG("registrar", "Log", Icons.Filled.EditNote),
+    PROGRESS("progreso", "Progress", Icons.Filled.ShowChart),
     CHAT("chat", "Chat", Icons.AutoMirrored.Filled.Chat),
 }
 
@@ -117,9 +118,10 @@ fun TrainApp(repository: TrainRepository, user: SignedInUser? = null, onSwitchUs
                 modifier = Modifier.padding(padding),
             ) {
                 composable(Tab.TODAY.route) { TodayScreen(repository, onStartWorkout = { navController.goTo(Tab.LOG) }) }
-                composable(Tab.LOG.route) { LogScreen(repository) }
+                composable(Tab.LOG.route) { LogScreen(repository, onEditRoutine = { navController.navigate(ROUTINE_ROUTE) }) }
                 composable(Tab.PROGRESS.route) { ProgressScreen(repository) }
                 composable(Tab.CHAT.route) { ChatScreen(repository) }
+                composable(ROUTINE_ROUTE) { RoutineScreen(repository, onBack = { navController.popBackStack() }) }
             }
         }
     }
@@ -132,9 +134,16 @@ fun TrainApp(repository: TrainRepository, user: SignedInUser? = null, onSwitchUs
                 onSwitchUser()
             },
             onDismiss = { showProfile = false },
+            onEditRoutine = {
+                showProfile = false
+                navController.navigate(ROUTINE_ROUTE) { launchSingleTop = true }
+            },
         )
     }
 }
+
+/** Editor de la rutina (T26): se abre desde Registrar o desde el perfil. */
+const val ROUTINE_ROUTE = "rutina"
 
 private fun NavHostController.goTo(tab: Tab) = navigate(tab.route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }

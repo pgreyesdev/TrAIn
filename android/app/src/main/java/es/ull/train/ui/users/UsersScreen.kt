@@ -42,7 +42,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import es.ull.train.data.UserCreate
 import es.ull.train.data.UserSummary
+import es.ull.train.data.SplitOption
 import es.ull.train.data.UsersRepository
+import es.ull.train.ui.routine.SplitChoice
 import es.ull.train.data.parseNumber
 import es.ull.train.ui.common.ErrorBox
 import es.ull.train.ui.common.Labels
@@ -73,18 +75,20 @@ data class NewUserForm(
     val level: String? = null,
     val goal: String? = null,
     val daysPerWeek: Int? = null,
+    /** T26: división elegida; null = la que toca por defecto para esos días. */
+    val split: String? = null,
 ) {
     /** Errores en español; vacío si se puede enviar. */
     fun problems(thisYear: Int = LocalDate.now().year): List<String> = buildList {
         val weight = parseNumber(weightKg)
-        if (weight == null || weight < 30 || weight > 300) add("Indica tu peso (entre 30 y 300 kg).")
+        if (weight == null || weight < 30 || weight > 300) add("Enter your weight (between 30 and 300 kg).")
         val height = parseNumber(heightCm)
-        if (heightCm.isNotBlank() && (height == null || height < 100 || height > 250)) add("La altura debe estar entre 100 y 250 cm.")
+        if (heightCm.isNotBlank() && (height == null || height < 100 || height > 250)) add("Height must be between 100 and 250 cm.")
         val year = birthYear.toIntOrNull()
-        if (birthYear.isNotBlank() && (year == null || year < 1920 || year > thisYear - 12)) add("Revisa el año de nacimiento.")
-        if (level == null) add("Elige tu nivel.")
-        if (goal == null) add("Elige tu objetivo.")
-        if (daysPerWeek == null) add("Elige cuántos días por semana entrenas.")
+        if (birthYear.isNotBlank() && (year == null || year < 1920 || year > thisYear - 12)) add("Check your year of birth.")
+        if (level == null) add("Choose your level.")
+        if (goal == null) add("Choose your goal.")
+        if (daysPerWeek == null) add("Choose how many days per week you train.")
     }
 
     fun toRequest() = UserCreate(
@@ -96,6 +100,7 @@ data class NewUserForm(
         level = level.orEmpty(),
         goal = goal.orEmpty(),
         daysPerWeek = daysPerWeek ?: 0,
+        split = split,
     )
 }
 
@@ -106,13 +111,17 @@ data class UsersUiState(
     val form: NewUserForm = NewUserForm(),
     val formProblems: List<String> = emptyList(),
     val saving: Boolean = false,
+    val splits: List<SplitOption> = emptyList(),
 )
 
 class UsersViewModel(private val repository: UsersRepository, private val onSignIn: (Long) -> Unit) : ViewModel() {
     private val _state = MutableStateFlow(UsersUiState())
     val state: StateFlow<UsersUiState> = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+        viewModelScope.launch { repository.splits().onSuccess { list -> _state.update { it.copy(splits = list) } } }
+    }
 
     fun load() {
         _state.update { it.copy(users = Loadable.Loading) }
@@ -139,7 +148,7 @@ class UsersViewModel(private val repository: UsersRepository, private val onSign
         viewModelScope.launch {
             repository.createUser(form.toRequest())
                 .onSuccess { user -> onSignIn(user.id) }
-                .onFailure { e -> _state.update { it.copy(saving = false, formProblems = listOf(e.message ?: "No se pudo crear.")) } }
+                .onFailure { e -> _state.update { it.copy(saving = false, formProblems = listOf(e.message ?: "Could not create it.")) } }
         }
     }
 }
@@ -151,7 +160,7 @@ fun UsersScreen(repository: UsersRepository, onSignIn: (Long) -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         if (state.creating) {
-            NewUserContent(state.form, state.formProblems, state.saving, vm::updateForm, vm::create, onBack = { vm.showCreate(false) })
+            NewUserContent(state.form, state.formProblems, state.saving, vm::updateForm, vm::create, onBack = { vm.showCreate(false) }, splits = state.splits)
         } else {
             when (val users = state.users) {
                 Loadable.Loading -> LoadingBox()
@@ -181,15 +190,15 @@ fun UsersContent(
         item {
             if (demoOnly) {
                 ScreenHeader(
-                    eyebrow = "Modo demo",
-                    title = "Usuarios de demo",
-                    subtitle = "Usuarios sintéticos con meses de historial, sin cuenta. Lo que registres en ellos lo ve cualquiera.",
+                    eyebrow = "Demo mode",
+                    title = "Demo users",
+                    subtitle = "Synthetic users with months of history and no account. Anything you log on them is visible to anyone.",
                 )
             } else {
                 ScreenHeader(
                     eyebrow = "TrAIn",
-                    title = "¿Quién entrena?",
-                    subtitle = "Crea tu perfil o elige uno de los usuarios de demo, que ya traen meses de historial.",
+                    title = "Who is training?",
+                    subtitle = "Create your profile or pick one of the demo users, which already have months of history.",
                 )
             }
         }
@@ -198,7 +207,7 @@ fun UsersContent(
                 Button(onClick = onCreate, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                     Icon(Icons.Filled.PersonAdd, contentDescription = null)
                     Spacer(Modifier.size(8.dp))
-                    Text("Crear mi perfil", style = MaterialTheme.typography.titleMedium)
+                    Text("Create my profile", style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -206,7 +215,7 @@ fun UsersContent(
             OutlinedTextField(
                 value = query,
                 onValueChange = onQuery,
-                placeholder = { Text("Buscar por número de usuario") },
+                placeholder = { Text("Search by user number") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -214,15 +223,15 @@ fun UsersContent(
             )
         }
         if (mine.isNotEmpty()) {
-            item { SectionLabel("Perfiles creados en la app") }
+            item { SectionLabel("Profiles created in the app") }
             items(mine, key = { it.id }) { UserRow(it, onPick) }
         }
         if (demo.isNotEmpty()) {
-            item { SectionLabel("Usuarios de demo (sintéticos)") }
+            item { SectionLabel("Demo users (synthetic)") }
             items(demo, key = { it.id }) { UserRow(it, onPick) }
         }
         if (shown.isEmpty()) {
-            item { Text("No hay ningún usuario con ese número.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("There is no user with that number.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         item { Spacer(Modifier.size(24.dp)) }
     }
@@ -246,11 +255,11 @@ private fun UserRow(user: UserSummary, onPick: (Long) -> Unit) {
                 )
                 Text(
                     buildString {
-                        user.daysPerWeek?.let { append("$it días/semana · ") }
-                        append(if (user.sessionCount == 1) "1 sesión" else "${user.sessionCount} sesiones")
+                        user.daysPerWeek?.let { append("$it days/week · ") }
+                        append(if (user.sessionCount == 1) "1 session" else "${user.sessionCount} sessions")
                         user.lastSessionDate?.let {
                             val sameYear = it.take(4) == LocalDate.now().year.toString()
-                            append(" · última ${if (sameYear) shortDate(it) else formatDate(it)}")
+                            append(" · last ${if (sameYear) shortDate(it) else formatDate(it)}")
                         }
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -269,9 +278,10 @@ fun NewUserContent(
     onChange: ((NewUserForm) -> NewUserForm) -> Unit,
     onSubmit: () -> Unit,
     onBack: () -> Unit,
-    backLabel: String = "Elegir un usuario existente",
-    submitLabel: String = "Crear perfil y empezar",
+    backLabel: String = "Choose an existing user",
+    submitLabel: String = "Create profile and start",
     header: (@Composable () -> Unit)? = null,
+    splits: List<SplitOption> = emptyList(),
 ) {
     LazyColumn(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -279,42 +289,53 @@ fun NewUserContent(
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver") }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
             }
             ScreenHeader(
-                eyebrow = "Nuevo perfil",
-                title = "Cuéntame de ti",
-                subtitle = "Con esto preparo tu rutina. Las recomendaciones de carga mejoran a medida que registras sesiones.",
+                eyebrow = "New profile",
+                title = "Tell me about yourself",
+                subtitle = "I use this to build your routine. Load recommendations improve as you log sessions.",
             )
         }
         if (header != null) item { header() }
         item {
-            FormCard("¿Cuántos días por semana entrenas?") {
-                PillSelector((2..6).map { it to "$it" }, form.daysPerWeek, { v -> onChange { it.copy(daysPerWeek = v) } })
+            FormCard("How many days per week do you train?") {
+                PillSelector((2..6).map { it to "$it" }, form.daysPerWeek, { v -> onChange { it.copy(daysPerWeek = v, split = null) } })
+                val days = form.daysPerWeek
+                val options = splits.filter { days != null && days in it.daysPerWeek }
+                if (options.size > 1) {
+                    Text(
+                        "Split (you can change it and edit every exercise later)",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+                    )
+                    val default = options.firstOrNull { days in it.defaultFor }?.split
+                    SplitChoice(options, form.split ?: default) { v -> onChange { it.copy(split = v ?: default) } }
+                }
             }
         }
         item {
-            FormCard("Nivel") {
+            FormCard("Level") {
                 PillSelector(Labels.level.toList(), form.level, { v -> onChange { it.copy(level = v) } })
             }
         }
         item {
-            FormCard("Objetivo") {
+            FormCard("Goal") {
                 PillSelector(Labels.goal.toList().take(2), form.goal, { v -> onChange { it.copy(goal = v) } })
                 Spacer(Modifier.size(8.dp))
                 PillSelector(Labels.goal.toList().drop(2), form.goal, { v -> onChange { it.copy(goal = v) } })
             }
         }
         item {
-            FormCard("Sobre ti") {
+            FormCard("About you") {
                 PillSelector(Labels.sex.toList(), form.sex, { v -> onChange { it.copy(sex = v) } })
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberInput("Peso (kg)", form.weightKg, { v -> onChange { it.copy(weightKg = v) } }, Modifier.weight(1f))
-                    NumberInput("Altura (cm)", form.heightCm, { v -> onChange { it.copy(heightCm = v) } }, Modifier.weight(1f))
-                    NumberInput("Año nac.", form.birthYear, { v -> onChange { it.copy(birthYear = v.take(4)) } }, Modifier.weight(1f), decimal = false)
+                    NumberInput("Weight (kg)", form.weightKg, { v -> onChange { it.copy(weightKg = v) } }, Modifier.weight(1f))
+                    NumberInput("Height (cm)", form.heightCm, { v -> onChange { it.copy(heightCm = v) } }, Modifier.weight(1f))
+                    NumberInput("Birth year", form.birthYear, { v -> onChange { it.copy(birthYear = v.take(4)) } }, Modifier.weight(1f), decimal = false)
                 }
                 Text(
-                    "Solo el peso es obligatorio.",
+                    "Only weight is required.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),

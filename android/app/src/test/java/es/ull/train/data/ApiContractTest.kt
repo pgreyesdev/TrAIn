@@ -70,6 +70,49 @@ class ApiContractTest {
     }
 
     @Test
+    fun updateProgramPutsTheEditedRoutine() = runTest {
+        respond(
+            """
+            {"id":102,"user_id":1,"split":"otro","start_date":"2026-12-12","next_day":1,"version":2,
+             "days":[{"day":1,"exercises":[{"order":1,"exercise_id":20,"exercise_name":"Back Squat",
+                       "load_type":"externa","target_sets":5,"target_reps":5,"target_rpe":8.5}]}]}
+            """,
+        )
+        val update = ProgramUpdate(
+            days = listOf(
+                ProgramDayIn(listOf(ProgramExerciseIn(20, 5, 5, 8.5))),
+                ProgramDayIn(listOf(ProgramExerciseIn(9, 3, 45, null))),
+            ),
+        )
+        val program = repo.updateProgram(update).getOrThrow()
+        val req = server.takeRequest()
+        assertEquals("PUT", req.method)
+        assertEquals("/users/1/program", req.path)
+        assertEquals(
+            """{"days":[{"exercises":[{"exercise_id":20,"target_sets":5,"target_reps":5,"target_rpe":8.5}]},""" +
+                """{"exercises":[{"exercise_id":9,"target_sets":3,"target_reps":45}]}]}""",
+            req.body.readUtf8(),
+        )
+        assertEquals(2, program.version)
+        assertEquals(1, repo.dataVersion.value)
+    }
+
+    @Test
+    fun generateProgramAndSplits() = runTest {
+        respond("""[{"split":"ppl","days_per_week":[3,6],"default_for":[6]}]""")
+        assertEquals(listOf(3, 6), repo.splits().getOrThrow().single().daysPerWeek)
+        assertEquals("/catalog/splits", server.takeRequest().path)
+        respond(
+            """{"id":103,"user_id":1,"split":"ppl","start_date":"2026-12-12","next_day":1,"days":[]}""",
+            code = 201,
+        )
+        repo.generateProgram(3, "ppl").getOrThrow()
+        val req = server.takeRequest()
+        assertEquals("POST", req.method)
+        assertEquals("""{"days_per_week":3,"split":"ppl"}""", req.body.readUtf8())
+    }
+
+    @Test
     fun chatPostsSnakeCaseBody() = runTest {
         respond("""{"status":"no_api_key","reply":"El chat no está configurado.","tools_used":[],"messages_left_today":30}""")
         val history = listOf(ChatMessage(ChatRole.USER, "Hola"), ChatMessage(ChatRole.ASSISTANT, "¡Hola!"))
@@ -155,8 +198,8 @@ class ApiContractTest {
         assertEquals("/sessions/10001?user_id=1", req.path)
         assertEquals(2, repo.dataVersion.value)
 
-        respond("""{"detail":"Sesión 10001 no encontrada para el usuario 1"}""", code = 404)
-        assertEquals("Sesión 10001 no encontrada para el usuario 1", repo.deleteSession(saved.id).exceptionOrNull()!!.message)
+        respond("""{"detail":"Session 10001 not found for user 1"}""", code = 404)
+        assertEquals("Session 10001 not found for user 1", repo.deleteSession(saved.id).exceptionOrNull()!!.message)
         assertEquals(2, repo.dataVersion.value)
     }
 

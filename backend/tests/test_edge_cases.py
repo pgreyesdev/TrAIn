@@ -87,7 +87,7 @@ def test_invalid_sessions_are_422_and_save_nothing(
 def test_user_without_active_program(db_client: TestClient, conn: psycopg.Connection, user: dict) -> None:
     conn.execute("UPDATE programa SET activo = false WHERE usuario_id = %s", (user["id"],))
     conn.commit()
-    detail = {"detail": f"El usuario {user['id']} no tiene un programa activo"}
+    detail = {"detail": f"User {user['id']} has no active program"}
     response = db_client.get(f"/users/{user['id']}/program")
     assert response.status_code == 404 and response.json() == detail
     assert db_client.get(f"/users/{user['id']}/recommendations").json() == detail
@@ -97,7 +97,7 @@ def test_user_without_active_program(db_client: TestClient, conn: psycopg.Connec
 def test_progress_errors_and_empty_history(db_client: TestClient, user: dict) -> None:
     url = f"/users/{user['id']}/progress"
     response = db_client.get(url, params={"exercise_id": 99})
-    assert response.status_code == 404 and response.json() == {"detail": "Ejercicio 99 no encontrado"}
+    assert response.status_code == 404 and response.json() == {"detail": "Exercise 99 not found"}
     assert db_client.get(url).status_code == 422  # exercise_id is required
     assert db_client.get(url, params={"exercise_id": 1, "from": "ayer"}).status_code == 422
     empty = db_client.get(url, params={"exercise_id": 1})
@@ -176,7 +176,7 @@ def test_session_outside_the_program(db_client: TestClient, user: dict) -> None:
     assert db_client.get(f"/users/{user['id']}/program").json()["next_day"] == 1
     # Without day or time the duplicate check still works (NULL compares as equal).
     duplicate = db_client.post("/sessions", json=body)
-    assert duplicate.status_code == 409 and "Ya hay una sesión" in duplicate.json()["detail"]
+    assert duplicate.status_code == 409 and "There is already a session" in duplicate.json()["detail"]
 
 
 def test_failure_after_saving_rolls_back_everything(
@@ -196,7 +196,7 @@ def test_failure_after_saving_rolls_back_everything(
 
         monkeypatch.setattr(sessions_router.derived, "update_after_session", broken)
         response = client.post("/sessions", json=session_body(user, program, day, "2026-11-30"))
-        assert response.status_code == 500 and response.json() == {"detail": "Error interno"}
+        assert response.status_code == 500 and response.json() == {"detail": "Internal error"}
         assert client.get(f"/users/{user['id']}/sessions").json() == []
     counts = conn.execute(
         "SELECT (SELECT count(*) FROM sesion) AS s, (SELECT count(*) FROM serie) AS x, "
@@ -224,7 +224,7 @@ def test_chat_validation_and_no_api_key(db_client: TestClient, user: dict) -> No
     )
     assert ok.status_code == 200
     body = ok.json()
-    assert body["status"] == "no_api_key" and "clave" in body["reply"] and body["tools_used"] == []
+    assert body["status"] == "no_api_key" and "key" in body["reply"] and body["tools_used"] == []
     assert body["messages_left_today"] == 30
     turn = {"role": "assistant", "content": "hola"}
     for bad in (
