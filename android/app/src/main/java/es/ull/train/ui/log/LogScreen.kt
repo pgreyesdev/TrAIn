@@ -62,6 +62,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import es.ull.train.data.DraftExercise
 import es.ull.train.data.DraftSet
 import es.ull.train.data.Exercise
+import es.ull.train.data.MuscleGroup
+import es.ull.train.ui.common.Help
+import es.ull.train.ui.common.InfoButton
 import es.ull.train.data.LoadField
 import es.ull.train.data.Program
 import es.ull.train.data.ProgramExercise
@@ -158,6 +161,7 @@ fun LogScreen(repository: TrainRepository) {
                     onStart = vm::start,
                     onStartEmpty = vm::startEmpty,
                     onDeleteSession = vm::deleteSession,
+                    muscleGroups = state.muscleGroups,
                 )
             }
         }
@@ -190,6 +194,7 @@ fun StartContent(
     onStart: () -> Unit = {},
     onStartEmpty: () -> Unit = {},
     onDeleteSession: (Long) -> Unit = {},
+    muscleGroups: List<MuscleGroup> = emptyList(),
 ) {
     val day = program.today
     val exercises = day?.exercises.orEmpty()
@@ -232,7 +237,7 @@ fun StartContent(
                 }
                 if (showQuestions) {
                     Spacer(Modifier.size(8.dp))
-                    QuestionnaireQuestions(questionnaire, onQuestionnaireChange)
+                    QuestionnaireQuestions(questionnaire, onQuestionnaireChange, muscleGroups)
                 }
             }
         }
@@ -491,7 +496,10 @@ private fun ExerciseLogCard(index: Int, e: DraftExercise, actions: WorkoutAction
             ColumnLabel("#", Modifier.width(30.dp), TextAlign.Start)
             if (field != LoadField.NONE) ColumnLabel(field.label ?: "", Modifier.weight(1.2f))
             ColumnLabel(if (timed) "Segundos" else "Reps", Modifier.weight(1f))
-            ColumnLabel("RPE", Modifier.weight(0.9f), TextAlign.Center)
+            Row(Modifier.weight(0.9f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                ColumnLabel("RPE", Modifier, TextAlign.Center)
+                InfoButton(Help.RPE_TITLE, Help.RPE)
+            }
             Spacer(Modifier.width(40.dp))
         }
         e.sets.forEachIndexed { i, s ->

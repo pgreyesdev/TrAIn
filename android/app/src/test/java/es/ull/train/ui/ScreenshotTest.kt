@@ -77,6 +77,14 @@ class ScreenshotTest {
     }
 
     @Test
+    fun questionnairePain() = shot("1b_hoy_dolor") {
+        QuestionnaireContent(
+            Questionnaire(sleep = 2, body = 3, energy = 1, extraActivity = 2, pain = true, painZoneId = 5), {}, {},
+            listOf("Pecho", "Espalda", "Cuádriceps", "Cadena posterior", "Hombro", "Brazos", "Core y gemelos").mapIndexed { i, n -> MuscleGroup(i + 1, n) },
+        )
+    }
+
+    @Test
     fun recommendation() = shot("2_hoy_recomendacion") { RecommendationContent(SAMPLE_REC, onEdit = {}) }
 
     @Test
@@ -144,7 +152,7 @@ class ScreenshotTest {
                             "Te sobraban repeticiones, así que el modelo sugiere 82,5 kg.",
                     ),
                 ),
-                messagesLeft = 28,
+                messagesLeft = 4,
             ),
             "", {}, {},
         )

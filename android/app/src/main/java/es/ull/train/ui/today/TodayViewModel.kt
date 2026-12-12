@@ -2,6 +2,7 @@ package es.ull.train.ui.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import es.ull.train.data.MuscleGroup
 import es.ull.train.data.Questionnaire
 import es.ull.train.data.Recommendation
 import es.ull.train.data.TrainRepository
@@ -27,7 +28,11 @@ class TodayViewModel(private val repository: TrainRepository) : ViewModel() {
     /** Compartido con Registrar: se envía con la sesión. */
     val questionnaire: StateFlow<Questionnaire> = repository.questionnaire
 
+    private val _muscleGroups = MutableStateFlow<List<MuscleGroup>>(emptyList())
+    val muscleGroups: StateFlow<List<MuscleGroup>> = _muscleGroups.asStateFlow()
+
     init {
+        viewModelScope.launch { repository.muscleGroups().onSuccess { _muscleGroups.value = it } }
         // Tras guardar o borrar una sesión, la recomendación que se ve ya no vale: se pide otra.
         viewModelScope.launch {
             repository.dataVersion.drop(1).collect {

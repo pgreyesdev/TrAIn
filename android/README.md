@@ -26,7 +26,7 @@ android/
         ├── users/                   # elegir usuario o crear perfil
         ├── profile/                 # perfil y "Cambiar de usuario"
         ├── log/                     # Registrar: cuestionario, series, dureza, guardar y deshacer
-        ├── progress/                # e1RM por ejercicio con una gráfica sencilla (T18 la completa)
+        ├── progress/                # T18: 1RM estimado, carga top o volumen por ejercicio, por periodo
         ├── chat/                    # chat con el agente (POST /chat)
         └── common/                  # estados de carga, errores y formato
 ```
@@ -74,3 +74,9 @@ cd android
 ```
 
 Para instalarla en el móvil: copia el APK y ábrelo (hay que permitir instalar apps de origen desconocido) o usa `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+
+## Progreso (T18) y Chat (T21)
+
+- **Progreso:** por ejercicio, gráfica del 1RM estimado, la carga top o el volumen, con periodo de 1, 3 o 6 meses o todo (contado desde la última sesión) y la lista de sesiones. El botón (i) explica qué es cada medida.
+- **Chat:** el límite diario de mensajes aparece arriba (en ámbar con 5 o menos y bloquea el envío al llegar a 0) y el aviso de respuestas orientativas está siempre visible.
+- **Ayudas para principiantes:** explicación del RPE en Hoy y en Registrar, y zona de dolor en el cuestionario (`pain_zone_id`).
