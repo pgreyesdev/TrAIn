@@ -22,7 +22,22 @@ from app.config import Settings
 log = logging.getLogger(__name__)
 
 MAX_TOKENS = 1024
+# OpenAI reasoning models spend part of ``max_completion_tokens`` on hidden reasoning:
+# with 1024 they can use it all and return no text. Give them more room and little
+# reasoning (the agent's answers are short and the tools give the data). GPT-6 models
+# (gpt-6-luna...) only allow function calling in Chat Completions with effort "none".
+OPENAI_REASONING_MAX_TOKENS = 4096
 MAX_RETRIES = 1
+
+
+def _openai_reasoning_effort(model: str) -> str | None:
+    """``reasoning_effort`` for the model, or ``None`` if it is not a reasoning model."""
+    name = model.lower()
+    if name.startswith("gpt-6"):
+        return "none"
+    if name.startswith("gpt-5") or (name.startswith("o") and name[1:2].isdigit()):
+        return "low"
+    return None
 
 
 class LLMError(Exception):
@@ -193,6 +208,10 @@ class OpenAILLM:
             "max_completion_tokens": MAX_TOKENS,
             "messages": [{"role": "system", "content": system}, *self.convert(messages)],
         }
+        effort = _openai_reasoning_effort(self.model)
+        if effort is not None:
+            kwargs["max_completion_tokens"] = OPENAI_REASONING_MAX_TOKENS
+            kwargs["reasoning_effort"] = effort
         if tools:
             kwargs["tools"] = [
                 {
@@ -205,9 +224,12 @@ class OpenAILLM:
                 kwargs["tool_choice"] = "none"
         try:
             response = self.client.chat.completions.create(**kwargs)
-            message = response.choices[0].message
+            choice = response.choices[0]
+            message = choice.message
         except Exception as exc:  # openai.APIError, timeouts, empty choices
             raise LLMError(f"OpenAI: {type(exc).__name__}: {exc}") from exc
+        if not message.content and not message.tool_calls:
+            log.warning("OpenAI returned no text (finish_reason=%s)", getattr(choice, "finish_reason", None))
         calls = tuple(
             ToolCall(c.id, c.function.name, _json_arguments(c.function.arguments))
             for c in (message.tool_calls or [])
@@ -258,8 +280,10 @@ PROVIDERS: dict[str, type[AnthropicLLM] | type[OpenAILLM]] = {
 def create_llm(settings: Settings) -> LLM | None:
     """The LLM chosen in the settings, or ``None`` if its API key is missing."""
     if not settings.llm_configured:
+        log.warning("Chat off: no API key for LLM_PROVIDER=%s", settings.llm_provider)
         return None
     cls = PROVIDERS.get(settings.llm_provider)
     if cls is None:
         raise LLMError(f"LLM_PROVIDER desconocido: {settings.llm_provider!r} (anthropic | openai)")
+    log.info("Chat LLM: %s, model %s", settings.llm_provider, settings.llm_model_name)
     return cls(settings.llm_api_key, settings.llm_model_name, settings.llm_timeout_s)

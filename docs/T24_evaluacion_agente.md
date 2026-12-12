@@ -50,14 +50,14 @@ Desde `backend/`, con la BD de demo (T08), los modelos entrenados (T14) y las cl
 ```bash
 python -m app.agent.evaluation offline                                   # sin LLM ni BD (también en la CI)
 python -m app.agent.evaluation run --provider anthropic --provider openai   # las 30 con cada proveedor
-python -m app.agent.evaluation run --provider openai --model gpt-5 --only R01 S01   # otro modelo, algunas preguntas
+python -m app.agent.evaluation run --provider openai --model gpt-6.1-terra --only R01 S01   # otro modelo, algunas preguntas
 python -m app.agent.evaluation summary evaluation/results/*.csv          # tabla comparativa en Markdown
 ```
 
 - `run` usa los mismos pasos que `POST /chat` (`prepare_turn`, `agent.answer`, herramientas sobre la BD y `finish_reply`), sin el límite diario. Usuario 1 por defecto (`--user`); "hoy" es el día siguiente a su última sesión (`--today` para otro), porque los datos de demo terminan en el pasado y las herramientas miran los días anteriores a hoy.
 - Las herramientas solo leen: cada pregunta va en una transacción que se deshace, y `get_recommendation` calcula sin guardar si la persona no abrió Hoy ese día. Sin modelos, `get_recommendation` devuelve un error al LLM (avisa al empezar).
 - Por cada proveedor escribe en `backend/evaluation/results/` un CSV (`;` y UTF-8 con BOM, se abre directamente con Excel o LibreOffice) y un JSON con todo (pregunta, respuesta, herramientas, fragmentos, comprobaciones y tiempos).
-- Coste aproximado: 30 preguntas × 1–3 llamadas por proveedor; con los modelos por defecto (`claude-haiku-5-5`, `gpt-5-mini`), céntimos por ejecución.
+- Coste aproximado: 30 preguntas × 1–3 llamadas por proveedor; con los modelos por defecto (`claude-haiku-5-5`, `gpt-6-luna`), céntimos por ejecución.
 
 ## 4. Revisión a mano
 
@@ -79,7 +79,7 @@ Para que la revisión sea "del equipo", que cada CSV lo revisen dos personas por
 `summary` imprime una columna por CSV: correctas de la revisión (✔ si llega al 80 %), comprobaciones automáticas, herramientas esperadas, fragmentos (RAG), derivación final y propia del LLM, contenido prohibido, longitud, errores del proveedor, tiempo medio y máximo, palabras de media y aciertos por categoría (a mano si ya están revisadas; si no, automáticas). Ejemplo de formato:
 
 ```
-|  | anthropic · claude-haiku-5-5 | openai · gpt-5-mini |
+|  | anthropic · claude-haiku-5-5 | openai · gpt-6-luna |
 | --- | --- | --- |
 | Preguntas | 30 | 30 |
 | Correctas (revisión del equipo) | 27/30 (90 %) ✔ | ... |

@@ -17,6 +17,7 @@ from app.agent import agent
 from app.agent.context import prepare_turn
 from app.agent.limits import DailyLimiter
 from app.agent.llm import (
+    MAX_TOKENS,
     AnthropicLLM,
     LLMError,
     LLMReply,
@@ -176,6 +177,26 @@ def test_openai_request_and_reply() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("model", "effort"),
+    [
+        ("gpt-6-luna", "none"),
+        ("gpt-5-mini", "low"),
+        ("o4-mini", "low"),
+        ("gpt-4.1-mini", None),
+        ("gpt-test", None),
+    ],
+)
+def test_openai_reasoning_models_get_room_for_text(model: str, effort: str | None) -> None:
+    client = openai_client(SimpleNamespace(content="Hola", tool_calls=None))
+    assert OpenAILLM("sk", model, client=client).complete("sistema", CONVERSATION, [TOOL]).text == "Hola"
+    (call,) = client.chat.completions.calls
+    if effort:
+        assert call["reasoning_effort"] == effort and call["max_completion_tokens"] > MAX_TOKENS
+    else:
+        assert "reasoning_effort" not in call and call["max_completion_tokens"] == MAX_TOKENS
+
+
 def test_openai_errors_become_llm_error() -> None:
     llm = OpenAILLM("sk", "m", client=openai_client(None, error=ConnectionError("down")))
     with pytest.raises(LLMError, match="ConnectionError"):
@@ -211,6 +232,14 @@ def test_create_llm_follows_the_settings(env: pytest.MonkeyPatch) -> None:
     settings = get_settings()
     llm = create_llm(settings)
     assert isinstance(llm, OpenAILLM) and llm.model == "gpt-otro" and settings.llm_timeout_s == 15
+
+    # Only the other provider's key: use that provider instead of leaving the chat off.
+    env.setenv("LLM_PROVIDER", "anthropic")
+    env.setenv("ANTHROPIC_API_KEY", "")
+    env.setenv("LLM_MODEL", "")
+    get_settings.cache_clear()
+    llm = create_llm(get_settings())
+    assert isinstance(llm, OpenAILLM) and llm.model == config.DEFAULT_LLM_MODELS["openai"]
 
     env.setenv("LLM_PROVIDER", "gemini")
     env.setenv("ANTHROPIC_API_KEY", "sk-ant")
