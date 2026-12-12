@@ -13,7 +13,7 @@ primary_region = "fra"         # Fráncfort: cerca de Neon/Supabase en eu-centra
 [env]
   # Configuración no secreta (la misma que backend/.env.example).
   MODELS_DIR = "/srv/ml/artifacts"
-  LLM_PROVIDER = "anthropic"   # anthropic | openai
+  LLM_PROVIDER = "anthropic"   # anthropic | openai (si solo hay OPENAI_API_KEY, se usa OpenAI)
   MAX_MESSAGES_PER_DAY = "30"
   # LLM_MODEL = ""             # vacío: modelo por defecto del proveedor (app/config.py)
 

@@ -258,8 +258,10 @@ PROVIDERS: dict[str, type[AnthropicLLM] | type[OpenAILLM]] = {
 def create_llm(settings: Settings) -> LLM | None:
     """The LLM chosen in the settings, or ``None`` if its API key is missing."""
     if not settings.llm_configured:
+        log.warning("Chat off: no API key for LLM_PROVIDER=%s", settings.llm_provider)
         return None
     cls = PROVIDERS.get(settings.llm_provider)
     if cls is None:
         raise LLMError(f"LLM_PROVIDER desconocido: {settings.llm_provider!r} (anthropic | openai)")
+    log.info("Chat LLM: %s, model %s", settings.llm_provider, settings.llm_model_name)
     return cls(settings.llm_api_key, settings.llm_model_name, settings.llm_timeout_s)

@@ -212,6 +212,14 @@ def test_create_llm_follows_the_settings(env: pytest.MonkeyPatch) -> None:
     llm = create_llm(settings)
     assert isinstance(llm, OpenAILLM) and llm.model == "gpt-otro" and settings.llm_timeout_s == 15
 
+    # Only the other provider's key: use that provider instead of leaving the chat off.
+    env.setenv("LLM_PROVIDER", "anthropic")
+    env.setenv("ANTHROPIC_API_KEY", "")
+    env.setenv("LLM_MODEL", "")
+    get_settings.cache_clear()
+    llm = create_llm(get_settings())
+    assert isinstance(llm, OpenAILLM) and llm.model == config.DEFAULT_LLM_MODELS["openai"]
+
     env.setenv("LLM_PROVIDER", "gemini")
     env.setenv("ANTHROPIC_API_KEY", "sk-ant")
     get_settings.cache_clear()
