@@ -21,6 +21,7 @@ class TrainRepository(
 ) {
 
     private var exercisesCache: List<Exercise>? = null
+    private var muscleGroupsCache: List<MuscleGroup>? = null
 
     /** Cuestionario de hoy: se responde en Hoy o en Registrar y se envía con la sesión. */
     private val _questionnaire = MutableStateFlow(Questionnaire())
@@ -45,6 +46,12 @@ class TrainRepository(
     suspend fun exercises(): Result<List<Exercise>> {
         exercisesCache?.let { return Result.success(it) }
         return apiCall { api.exercises() }.onSuccess { exercisesCache = it }
+    }
+
+    /** Para elegir la zona de dolor del cuestionario. */
+    suspend fun muscleGroups(): Result<List<MuscleGroup>> {
+        muscleGroupsCache?.let { return Result.success(it) }
+        return apiCall { api.muscleGroups() }.onSuccess { muscleGroupsCache = it }
     }
 
     suspend fun recommendation(q: Questionnaire = questionnaire.value) = apiCall {

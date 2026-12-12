@@ -56,6 +56,9 @@ import es.ull.train.data.ChatRole
 import es.ull.train.data.ChatStatus
 import es.ull.train.data.TrainRepository
 import es.ull.train.ui.common.factory
+import es.ull.train.ui.common.Disclaimer
+import es.ull.train.ui.common.Pill
+import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -149,11 +152,12 @@ fun ChatContent(state: ChatUiState, input: String, onInput: (String) -> Unit, on
             Column(Modifier.weight(1f)) {
                 Text("Entrenador TrAIn", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    state.messagesLeft?.let { "Te quedan $it mensajes hoy" } ?: "Conoce tus entrenos y tus recomendaciones",
+                    "Conoce tus entrenos y tus recomendaciones",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            LimitPill(state.messagesLeft)
         }
         LazyColumn(
             state = listState,
@@ -166,10 +170,14 @@ fun ChatContent(state: ChatUiState, input: String, onInput: (String) -> Unit, on
                     Column(Modifier.padding(top = 24.dp, start = 4.dp, end = 4.dp)) {
                         Text("¿En qué te ayudo?", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "Pregúntame por tu entrenamiento o por qué te recomiendo algo. Mis respuestas son orientativas y no sustituyen a un profesional.",
+                            "Pregúntame por tu entrenamiento o por qué te recomiendo algo. Hay un número limitado de mensajes al día.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
+                            modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
+                        )
+                        Disclaimer(
+                            "Mis respuestas son orientativas: no hago diagnósticos ni doy consejo médico. Ante dolor o lesión, consulta a un profesional.",
+                            Modifier.padding(bottom = 16.dp),
                         )
                         SUGGESTIONS.forEach { s ->
                             Text(
@@ -180,7 +188,7 @@ fun ChatContent(state: ChatUiState, input: String, onInput: (String) -> Unit, on
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(TrainColors.surface)
                                     .border(1.dp, TrainColors.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                                    .clickable(enabled = !state.sending) { onSend(s) }
+                                    .clickable(enabled = !state.sending && state.messagesLeft != 0) { onSend(s) }
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                             )
                         }
@@ -198,27 +206,39 @@ fun ChatContent(state: ChatUiState, input: String, onInput: (String) -> Unit, on
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
         }
+        val blocked = state.messagesLeft == 0
+        if (state.messages.isNotEmpty()) {
+            Text(
+                "Respuestas orientativas · no sustituyen a un profesional",
+                style = MaterialTheme.typography.labelSmall,
+                color = TrainColors.textMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+        }
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextField(
+                enabled = !blocked,
                 value = input,
                 onValueChange = onInput,
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Escribe tu pregunta…") },
+                placeholder = { Text(if (blocked) "Has usado los mensajes de hoy. Vuelve mañana." else "Escribe tu pregunta…") },
                 maxLines = 4,
                 shape = RoundedCornerShape(26.dp),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = TrainColors.surfaceHigh,
                     unfocusedContainerColor = TrainColors.surfaceHigh,
+                    disabledContainerColor = TrainColors.surface,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                     disabledIndicatorColor = Color.Transparent,
                 ),
             )
             Spacer(Modifier.size(8.dp))
-            val enabled = input.isNotBlank() && !state.sending
+            val enabled = input.isNotBlank() && !state.sending && !blocked
             FilledIconButton(
                 onClick = { onSend(input) },
                 enabled = enabled,
@@ -232,6 +252,18 @@ fun ChatContent(state: ChatUiState, input: String, onInput: (String) -> Unit, on
             ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Enviar") }
         }
     }
+}
+
+/** Mensajes que quedan hoy (MAX_MESSAGES_PER_DAY en el backend); se sabe tras el primer mensaje. */
+@Composable
+private fun LimitPill(left: Int?) {
+    val (text, color) = when {
+        left == null -> "Límite diario" to TrainColors.textMuted
+        left == 0 -> "Sin mensajes hoy" to TrainColors.rest
+        left <= 5 -> "Quedan $left hoy" to TrainColors.light
+        else -> "Quedan $left hoy" to TrainColors.train
+    }
+    Pill(text, color)
 }
 
 @Composable
