@@ -32,6 +32,7 @@ O todo con Docker, desde la raíz: `docker compose up -d --build --wait` levanta
 | `GET /health`, `GET /catalog/exercises`, `GET /catalog/muscle-groups` | Hecho |
 | `GET /users`, `POST /users`, `GET /users/{id}`, `GET /users/{id}/program` | Hecho (`GET /users`: selector de usuario de la app, T17) |
 | `POST /sessions`, `GET /users/{id}/sessions`, `DELETE /sessions/{id}?user_id=` | Hecho (el borrado rehace `estado_diario`, T17) |
+| `PUT /users/{id}/program`, `POST /users/{id}/program`, `GET /catalog/splits` | Hecho (T26): editar la rutina o generar otra; cada cambio es una versión nueva (`tests/test_program.py`) |
 | `GET /users/{id}/progress` | Hecho (lee `rendimiento_ejercicio`) |
 | `GET /users/{id}/recommendations` | Hecho (T14): Motor de IA; 503 si no hay modelos entrenados |
 | `GET /users/{id}/nutrition` | Hecho (T22): reglas de hidratación y macros en `app/rules/nutrition.py` |
@@ -42,7 +43,8 @@ Cómo funciona:
 - **Capa 3 con las funciones del simulador.** Tras `POST /sessions`, en la misma transacción, `app/derived.py` recalcula `rendimiento_ejercicio` de esa sesión y el `estado_diario` del usuario con `calcular_rendimiento` y `calcular_estado_diario` de `train_datos/simulador/derivados.py`. `tests/test_derived.py` simula un usuario, envía todas sus sesiones por la API y comprueba que las filas guardadas son las mismas que calcula `generar.py`.
 - **`estado_diario`** se rehace entero para el usuario (las ventanas de 7 y 28 días y las rachas dependen de todos los días anteriores), desde el alta hasta el día siguiente a la última sesión: cada fila es el estado al empezar el día, así que una sesión del día D aparece en la fila de D + 1. Unos 0,1 s por sesión con un usuario de demo (un año de historial).
 - **Alta de usuario:** guarda el peso en `medida_corporal` y crea la rutina con `simulador/programas.py` (semilla fija por usuario). Sin datos de fuerza, a los principiantes no se les asignan dominadas con lastre.
-- **`next_day`:** el siguiente al día de rutina de la última sesión del programa activo, de forma cíclica.
+- **`next_day`:** el siguiente al día de rutina de la última sesión del programa activo, de forma cíclica. Con una versión nueva de la rutina sin sesiones, sigue desde la última sesión de la anterior si ese día existe.
+- **Editar la rutina (T26):** `PUT /users/{id}/program` guarda la rutina editada (ejercicios, orden, series, reps y RPE por día) y `POST /users/{id}/program` genera otra con la división y los días elegidos (`programas.PLANTILLAS`). El programa anterior se desactiva y se conserva; `usuario.dias_semana` sigue a la rutina activa. El alta (`POST /users`) admite `split` opcional. Detalles en `docs/api.md` §3.4b.
 - **Errores:** 404 si no existe el usuario, un ejercicio, el programa (o es de otro usuario) o la zona de dolor; 409 si ya hay una sesión del mismo usuario, fecha, día de rutina y hora de inicio (protege de reenvíos de la app); 503 si la BD no responde o no tiene el esquema. Si algo falla no se guarda nada.
 - **Configuración:** `backend/.env` (`DATABASE_URL`, claves del LLM, `MAX_MESSAGES_PER_DAY`). Las variables del entorno ganan al `.env`.
 

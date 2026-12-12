@@ -17,6 +17,7 @@ import es.ull.train.ui.common.toLoadable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -44,7 +45,11 @@ class LogViewModel(private val repository: TrainRepository) : ViewModel() {
 
     val questionnaire: StateFlow<Questionnaire> = repository.questionnaire
 
-    init { load() }
+    init {
+        load()
+        // T26: si se edita la rutina, el día que toca y sus ejercicios cambian.
+        viewModelScope.launch { repository.dataVersion.drop(1).collect { refreshProgram() } }
+    }
 
     fun load() {
         _state.update { it.copy(program = Loadable.Loading) }

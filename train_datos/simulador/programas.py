@@ -41,6 +41,33 @@ DIVISIONES = {
     6: ("ppl", ["empuje", "tiron", "pierna", "empuje", "tiron", "pierna"], [0, 1, 2, 3, 4, 5]),
 }
 
+# Ampliación (T26, backend): divisiones que el usuario puede elegir al crear o regenerar
+# su rutina. El simulador sigue usando DIVISIONES (la división depende solo de los días).
+PLANTILLAS = {
+    "full_body": {
+        2: ["fb_a", "fb_b"],
+        3: ["fb_a", "fb_b", "fb_c"],
+        4: ["fb_a", "fb_b", "fb_c", "fb_a"],
+        5: ["fb_a", "fb_b", "fb_c", "fb_a", "fb_b"],
+        6: ["fb_a", "fb_b", "fb_c", "fb_a", "fb_b", "fb_c"],
+    },
+    "torso_pierna": {
+        2: ["torso", "pierna"],
+        4: ["torso", "pierna", "torso", "pierna"],
+        6: ["torso", "pierna", "torso", "pierna", "torso", "pierna"],
+    },
+    "ppl": {
+        3: ["empuje", "tiron", "pierna"],
+        6: ["empuje", "tiron", "pierna", "empuje", "tiron", "pierna"],
+    },
+    "weider": {5: ["w_pecho", "w_espalda", "pierna", "w_hombro", "w_brazos"]},
+}
+
+
+def division_por_defecto(dias_semana: int) -> str:
+    return DIVISIONES[dias_semana][0]
+
+
 # objetivo -> mecánica -> (series, [reps posibles], rpe)
 OBJETIVOS = {
     "fuerza":        {C: (4, [3, 5, 6], 8.0),  A: (3, [10, 12], 8.0)},
@@ -60,11 +87,17 @@ def candidatos(hueco, ejercicios, excluir):
 
 
 def construir(rng: random.Random, dias_semana: int, objetivo: str, nivel: str,
-              ejercicios, puede_hacer) -> tuple[str, list]:
+              ejercicios, puede_hacer, division: str | None = None) -> tuple[str, list]:
     """Devuelve (división, días) donde cada día es una lista de prescripciones
     (ejercicio, series, reps_obj, rpe_obj). `puede_hacer(e)` descarta, por ejemplo,
-    dominadas si el usuario no puede con su peso."""
-    division, plantilla, _ = DIVISIONES[dias_semana]
+    dominadas si el usuario no puede con su peso. `division` (opcional, T26) elige
+    otra división de PLANTILLAS; sin ella, la de DIVISIONES (la del simulador)."""
+    if division is None:
+        division, plantilla, _ = DIVISIONES[dias_semana]
+    else:
+        if dias_semana not in PLANTILLAS.get(division, {}):
+            raise ValueError(f"La división {division!r} no admite {dias_semana} días")
+        plantilla = PLANTILLAS[division][dias_semana]
     elegidos_por_tipo: dict[str, list] = {}
     dias = []
     for nombre_dia in plantilla:

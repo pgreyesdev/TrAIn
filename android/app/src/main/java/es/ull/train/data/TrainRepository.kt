@@ -43,6 +43,21 @@ class TrainRepository(
 
     suspend fun program() = apiCall { api.program(userId) }
 
+    suspend fun splits() = apiCall { api.splits() }
+
+    /** T26: guarda la rutina editada como versión nueva; Hoy y Registrar se recargan. */
+    suspend fun updateProgram(update: ProgramUpdate) =
+        apiCall { api.updateProgram(userId, update) }.onSuccess { programChanged() }
+
+    /** T26: genera una rutina nueva con la división y los días elegidos. */
+    suspend fun generateProgram(daysPerWeek: Int, split: String?) =
+        apiCall { api.generateProgram(userId, ProgramGenerate(daysPerWeek, split)) }.onSuccess { programChanged() }
+
+    private fun programChanged() {
+        _lastRecommendation.value = null
+        _dataVersion.update { it + 1 }
+    }
+
     suspend fun exercises(): Result<List<Exercise>> {
         exercisesCache?.let { return Result.success(it) }
         return apiCall { api.exercises() }.onSuccess { exercisesCache = it }
@@ -104,6 +119,8 @@ class TrainRepository(
 /** Llamadas que no dependen del usuario: elegir uno existente o darse de alta. */
 class UsersRepository(private val api: TrainApi) {
     suspend fun users() = apiCall { api.users(limit = 500) }
+
+    suspend fun splits() = apiCall { api.splits() }
 
     suspend fun createUser(user: UserCreate) = apiCall { api.createUser(user) }
 }
