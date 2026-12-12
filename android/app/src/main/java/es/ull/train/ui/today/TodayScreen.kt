@@ -1,6 +1,13 @@
 package es.ull.train.ui.today
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import es.ull.train.data.MuscleGroup
+import es.ull.train.ui.common.Disclaimer
+import es.ull.train.ui.common.Help
+import es.ull.train.ui.common.InfoButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,9 +67,10 @@ fun TodayScreen(repository: TrainRepository, onStartWorkout: () -> Unit = {}) {
     val vm: TodayViewModel = viewModel(factory = factory { TodayViewModel(repository) })
     val state by vm.state.collectAsStateWithLifecycle()
     val questionnaire by vm.questionnaire.collectAsStateWithLifecycle()
+    val muscleGroups by vm.muscleGroups.collectAsStateWithLifecycle()
 
     when (val rec = state.recommendation) {
-        null -> QuestionnaireContent(questionnaire, vm::updateQuestionnaire, vm::requestRecommendation)
+        null -> QuestionnaireContent(questionnaire, vm::updateQuestionnaire, vm::requestRecommendation, muscleGroups)
         Loadable.Loading -> LoadingBox()
         is Loadable.Failed -> ErrorBox(rec.message, onRetry = vm::requestRecommendation)
         is Loadable.Ready -> RecommendationContent(rec.data, onEdit = vm::editQuestionnaire, onStartWorkout = onStartWorkout)
@@ -78,6 +86,7 @@ fun QuestionnaireContent(
     q: Questionnaire,
     onChange: ((Questionnaire) -> Questionnaire) -> Unit,
     onSubmit: () -> Unit,
+    muscleGroups: List<MuscleGroup> = emptyList(),
 ) {
     val answered = q.answeredCount()
     LazyColumn(
@@ -91,7 +100,7 @@ fun QuestionnaireContent(
                 subtitle = "Cinco preguntas rápidas y te digo qué toca. Puedes saltarte las que quieras.",
             )
         }
-        item { QuestionnaireQuestions(q, onChange) }
+        item { QuestionnaireQuestions(q, onChange, muscleGroups) }
         item {
             Button(
                 onClick = onSubmit,
@@ -113,8 +122,13 @@ fun QuestionnaireContent(
 }
 
 /** Las cinco preguntas del cuestionario; se usan en Hoy y en Registrar. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun QuestionnaireQuestions(q: Questionnaire, onChange: ((Questionnaire) -> Questionnaire) -> Unit) {
+fun QuestionnaireQuestions(
+    q: Questionnaire,
+    onChange: ((Questionnaire) -> Questionnaire) -> Unit,
+    muscleGroups: List<MuscleGroup> = emptyList(),
+) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QuestionCard("Sueño", "¿Cómo has dormido?", listOf(1 to "Mal", 2 to "Normal", 3 to "Bien"), q.sleep) { v ->
             onChange { it.copy(sleep = v) }
@@ -130,6 +144,27 @@ fun QuestionnaireQuestions(q: Questionnaire, onChange: ((Questionnaire) -> Quest
         }
         QuestionCard("Dolor", "¿Te duele algo?", listOf(false to "No", true to "Sí"), q.pain) { v ->
             onChange { it.copy(pain = v, painZoneId = if (v == true) it.painZoneId else null) }
+        }
+        if (q.pain == true && muscleGroups.isNotEmpty()) {
+            TrainCard {
+                Text("¿Dónde?", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.size(10.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    muscleGroups.forEach { g ->
+                        val on = q.painZoneId == g.id
+                        Text(
+                            g.name,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (on) TrainColors.onLime else TrainColors.text,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (on) TrainColors.lime else TrainColors.surfaceHigh)
+                                .clickable { onChange { it.copy(painZoneId = if (on) null else g.id) } }
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                        )
+                    }
+                }
+            }
         }
         if (q.pain == true) {
             Text(
@@ -188,7 +223,12 @@ fun RecommendationContent(rec: Recommendation, onEdit: () -> Unit, onStartWorkou
         }
         item { StatusHero(rec) }
         if (rec.loads.isNotEmpty()) {
-            item { SectionLabel("Cargas sugeridas") }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionLabel("Cargas sugeridas", Modifier.weight(1f))
+                    InfoButton(Help.RPE_TITLE, Help.RPE, Modifier.padding(top = 8.dp), label = "¿Qué es el RPE?")
+                }
+            }
             items(rec.loads, key = { it.exerciseId }) { LoadRow(it) }
         }
         item {
@@ -210,12 +250,10 @@ fun RecommendationContent(rec: Recommendation, onEdit: () -> Unit, onStartWorkou
                 Spacer(Modifier.size(8.dp))
                 Text("Cambiar respuestas")
             }
-            Text(
-                "Recomendaciones orientativas generadas por el Motor de IA (${rec.modelVersion}).",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp),
+            Disclaimer(
+                "Recomendaciones orientativas del Motor de IA (${rec.modelVersion}), no consejo médico. " +
+                    "Si algo duele, para y consulta a un profesional.",
+                Modifier.padding(top = 12.dp, bottom = 24.dp),
             )
         }
     }

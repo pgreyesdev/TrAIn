@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import es.ull.train.data.DraftExercise
 import es.ull.train.data.DraftSet
 import es.ull.train.data.Exercise
+import es.ull.train.data.MuscleGroup
 import es.ull.train.data.Program
 import es.ull.train.data.Questionnaire
 import es.ull.train.data.Session
@@ -34,6 +35,7 @@ data class LogUiState(
     val saved: Session? = null,
     val message: String? = null,
     val catalog: List<Exercise> = emptyList(),
+    val muscleGroups: List<MuscleGroup> = emptyList(),
 )
 
 class LogViewModel(private val repository: TrainRepository) : ViewModel() {
@@ -53,6 +55,7 @@ class LogViewModel(private val repository: TrainRepository) : ViewModel() {
         }
         viewModelScope.launch {
             repository.exercises().onSuccess { list -> _state.update { it.copy(catalog = list) } }
+            repository.muscleGroups().onSuccess { list -> _state.update { it.copy(muscleGroups = list) } }
         }
     }
 
