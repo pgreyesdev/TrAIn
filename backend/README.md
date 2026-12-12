@@ -120,7 +120,7 @@ Detalles y decisiones en [`../docs/T20_agente_llm.md`](../docs/T20_agente_llm.md
 # backend/.env
 LLM_PROVIDER=anthropic            # o openai
 ANTHROPIC_API_KEY=sk-ant-...      # o OPENAI_API_KEY=sk-...
-LLM_MODEL=                        # vacío: claude-haiku-5-5 / gpt-5-mini
+LLM_MODEL=                        # vacío: claude-haiku-5-5 / gpt-6-luna
 
 python -m app.agent.agent --user 1 "¿Por qué hoy me toca suave?"   # prueba en la terminal (BD de demo)
 pytest tests/test_agent_llm.py tests/test_chat.py                  # sin clave ni red (LLM simulado)

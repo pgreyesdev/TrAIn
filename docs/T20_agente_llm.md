@@ -24,7 +24,7 @@ POST /chat {user_id, message, history}
 - Interfaz común `LLM.complete(system, messages, tools, allow_tools)`: devuelve texto y llamadas a herramientas. La conversación va en un formato propio (`Message` con rol `user`, `assistant` o `tool`) y cada proveedor la traduce:
   - **Anthropic** (Messages API): los resultados de las herramientas van en un turno `user` con bloques `tool_result`; los turnos seguidos del mismo rol se juntan y la conversación empieza siempre por el usuario. El turno del asistente se reenvía tal como lo devolvió la API.
   - **OpenAI** (Chat Completions): mensaje `system`, `tool_calls` en el asistente y un mensaje `tool` por resultado. Se usa `max_completion_tokens` y no se fija `temperature` (los modelos de razonamiento no la aceptan).
-- `LLM_PROVIDER` (`anthropic` | `openai`) elige el proveedor y `LLM_MODEL` el modelo. Por defecto, `claude-haiku-5-5` y `gpt-5-mini`: rápidos y baratos para un chat con un límite diario; la T24 comparará los dos proveedores (y se puede probar otro modelo cambiando solo `LLM_MODEL`).
+- `LLM_PROVIDER` (`anthropic` | `openai`) elige el proveedor y `LLM_MODEL` el modelo. Por defecto, `claude-haiku-5-5` y `gpt-6-luna` (antes `gpt-5-mini`, retirado por OpenAI el 11/12/2026): rápidos y baratos para un chat con un límite diario; la T24 comparará los dos proveedores (y se puede probar otro modelo cambiando solo `LLM_MODEL`).
 - Tiempo máximo por llamada `LLM_TIMEOUT_S` (30 s) con un reintento; cualquier fallo del SDK se convierte en `LLMError` y el chat responde `status: "error"` con un texto para la app.
 - La clave solo está en `backend/.env` (o en el entorno del contenedor). La app nunca llama al proveedor.
 
