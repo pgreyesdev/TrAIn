@@ -20,6 +20,7 @@ Secretos (solo con `fly secrets set`, nunca en `fly.toml` ni en el código):
 | `DATABASE_URL` | Sí |
 | `ANTHROPIC_API_KEY` | Si `LLM_PROVIDER = "anthropic"` (por defecto) |
 | `OPENAI_API_KEY` | Si `LLM_PROVIDER = "openai"`, o para tener los dos a mano |
+| `GOOGLE_CLIENT_ID` | Para entrar con Google (T25): ID de cliente OAuth web, ver `docs/T25_inicio_sesion.md`. Sin él la app solo ofrece correo y contraseña |
 
 Sin la clave del proveedor elegido la API funciona igual y `/chat` responde `no_api_key`.
 

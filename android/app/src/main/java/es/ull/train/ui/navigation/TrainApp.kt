@@ -40,7 +40,11 @@ import es.ull.train.data.UsersRepository
 import es.ull.train.ui.common.LocalProfileAction
 import es.ull.train.ui.common.ProfileAction
 import es.ull.train.ui.profile.ProfileSheet
-import es.ull.train.ui.users.UsersScreen
+import es.ull.train.ui.auth.AuthScreen
+import androidx.compose.runtime.rememberCoroutineScope
+import es.ull.train.data.AuthRepository
+import es.ull.train.data.SignedInUser
+import kotlinx.coroutines.launch
 import es.ull.train.ui.chat.ChatScreen
 import es.ull.train.ui.log.LogScreen
 import es.ull.train.ui.progress.ProgressScreen
@@ -59,18 +63,26 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector) {
  * cuatro pestañas. Todo lo que cuelga de un usuario se crea de nuevo al cambiar de usuario.
  */
 @Composable
-fun TrainRoot(session: UserSession, users: UsersRepository, repositoryFor: (Long) -> TrainRepository) {
-    val userId by session.userId.collectAsStateWithLifecycle()
+fun TrainRoot(
+    session: UserSession,
+    auth: AuthRepository,
+    users: UsersRepository,
+    repositoryFor: (Long) -> TrainRepository,
+) {
+    val current by session.current.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize().background(TrainColors.background)) {
-        when (val id = userId) {
-            null -> UsersScreen(users, onSignIn = session::signIn)
-            else -> key(id) { TrainApp(repositoryFor(id), onSwitchUser = session::signOut) }
+        when (val user = current) {
+            null -> AuthScreen(auth, users, onDemo = session::signIn)
+            else -> key(user.userId) {
+                TrainApp(repositoryFor(user.userId), user, onSwitchUser = { scope.launch { auth.signOut() } })
+            }
         }
     }
 }
 
 @Composable
-fun TrainApp(repository: TrainRepository, onSwitchUser: () -> Unit = {}) {
+fun TrainApp(repository: TrainRepository, user: SignedInUser? = null, onSwitchUser: () -> Unit = {}) {
     var showProfile by rememberSaveable { mutableStateOf(false) }
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
@@ -114,6 +126,7 @@ fun TrainApp(repository: TrainRepository, onSwitchUser: () -> Unit = {}) {
     if (showProfile) {
         ProfileSheet(
             repository,
+            user,
             onSwitchUser = {
                 showProfile = false
                 onSwitchUser()

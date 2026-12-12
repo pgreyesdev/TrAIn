@@ -71,4 +71,25 @@ interface TrainApi {
 
     @POST("chat")
     suspend fun chat(@Body request: ChatRequest): ChatResponse
+
+    // --- Inicio de sesión (T25) ---
+
+    @GET("auth/config")
+    suspend fun authConfig(): AuthConfig
+
+    @POST("auth/register")
+    suspend fun register(@Body request: RegisterRequest): AuthResponse
+
+    @POST("auth/login")
+    suspend fun login(@Body request: LoginRequest): AuthResponse
+
+    @POST("auth/google")
+    suspend fun google(@Body request: GoogleLoginRequest): AuthResponse
+
+    @GET("auth/me")
+    suspend fun me(): Account
+
+    /** 204 sin cuerpo. */
+    @POST("auth/logout")
+    suspend fun logout(): Response<Unit>
 }

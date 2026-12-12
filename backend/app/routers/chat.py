@@ -20,7 +20,7 @@ from typing import Annotated
 import psycopg
 from fastapi import APIRouter, Depends, Request
 
-from app import repo
+from app import auth, repo
 from app import schemas as s
 from app.agent import agent
 from app.agent.context import prepare_turn
@@ -65,6 +65,7 @@ def get_llm(request: Request) -> LLM | None:
 @router.post("/chat", response_model=s.ChatResponse, responses=NOT_FOUND)
 def chat(data: s.ChatRequest, conn: Conn, request: Request) -> s.ChatResponse:
     repo.require_user(conn, data.user_id)
+    auth.authorize(request, conn, data.user_id)
     limiter = get_limiter(request)
     today = dt.date.today()
     history = [(m.role, m.content) for m in data.history]
