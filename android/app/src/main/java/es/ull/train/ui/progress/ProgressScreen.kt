@@ -67,6 +67,12 @@ import es.ull.train.ui.common.formatDate
 import es.ull.train.ui.common.formatKg
 import es.ull.train.ui.common.toLoadable
 import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.runtime.saveable.rememberSaveable
+import es.ull.train.data.ProgressPoint
+import es.ull.train.ui.common.Help
+import es.ull.train.ui.common.InfoButton
+import es.ull.train.ui.common.PillSelector
+import java.time.LocalDate
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
@@ -136,6 +142,8 @@ fun ProgressContent(
     progress: Loadable<Progress>?,
     onSelect: (Exercise) -> Unit,
 ) {
+    var metric by rememberSaveable { mutableStateOf(Metric.E1RM) }
+    var range by rememberSaveable { mutableStateOf(Range.ALL) }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             ScreenHeader(
@@ -173,69 +181,129 @@ fun ProgressContent(
                     ErrorBox(progress.message, onRetry = { selected?.let(onSelect) })
                 }
             }
-            is Loadable.Ready -> progressItems(progress.data)
+            is Loadable.Ready -> progressItems(progress.data, metric, { metric = it }, range, { range = it })
         }
         item { Spacer(Modifier.size(24.dp)) }
     }
 }
 
-private fun LazyListScope.progressItems(progress: Progress) {
-    // e1RM cuando existe; si no (p. ej. ejercicios por tiempo), la carga top.
-    val useE1rm = progress.points.any { it.e1rm != null }
-    val points = progress.points.filter { (if (useE1rm) it.e1rm else it.topLoadKg) != null }
-    val values = points.map { (if (useE1rm) it.e1rm else it.topLoadKg)!! }
-    if (values.isEmpty()) {
+/** Qué se dibuja (T18). */
+enum class Metric(val label: String, val title: String, val unit: String, val helpTitle: String?, val help: String?) {
+    E1RM("1RM estimado", "1RM ESTIMADO", "kg", Help.E1RM_TITLE, Help.E1RM),
+    TOP("Carga top", "CARGA TOP", "kg", null, null),
+    VOLUME("Volumen", "VOLUMEN", "kg", Help.VOLUME_TITLE, Help.VOLUME);
+
+    fun of(p: ProgressPoint): Double? = when (this) {
+        E1RM -> p.e1rm
+        TOP -> p.topLoadKg
+        VOLUME -> p.volumeKg?.takeIf { it > 0 }
+    }
+}
+
+/** Ventana de tiempo, contada desde la última sesión (los usuarios de demo acaban en el pasado). */
+enum class Range(val label: String, val days: Long?) {
+    M1("1 mes", 31),
+    M3("3 meses", 92),
+    M6("6 meses", 183),
+    ALL("Todo", null),
+}
+
+private fun LazyListScope.progressItems(
+    progress: Progress,
+    metric: Metric,
+    onMetric: (Metric) -> Unit,
+    range: Range,
+    onRange: (Range) -> Unit,
+) {
+    // Si el ejercicio no tiene 1RM (p. ej. por tiempo o peso corporal), se usa la carga top.
+    val available = Metric.entries.filter { m -> progress.points.any { m.of(it) != null } }
+    val shownMetric = metric.takeIf { it in available } ?: available.firstOrNull()
+    if (shownMetric == null) {
         item {
             Text(
-                "Todavía no hay sesiones con este ejercicio.",
+                if (progress.points.isEmpty()) "Todavía no hay sesiones con este ejercicio. Regístralas en Registrar y aparecerán aquí."
+                else "Este ejercicio no tiene cargas que dibujar (peso corporal o tiempo).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
         }
-        return
+        if (progress.points.isEmpty()) return
     }
-    item {
-        val last = values.last()
-        val delta = last - values.first()
-        TrainCard(modifier = Modifier.padding(horizontal = 20.dp), padding = 18.dp) {
-            Text(
-                if (useE1rm) "1RM ESTIMADO" else "CARGA TOP",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(formatKg(last), style = MaterialTheme.typography.displayMedium)
-                Text(
-                    " kg",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 6.dp),
-                )
-                Spacer(Modifier.weight(1f))
-                val color = if (delta >= 0) TrainColors.train else TrainColors.light
-                Pill(
-                    (if (delta >= 0) "▲ " else "▼ ") + formatKg(kotlin.math.abs(delta)) + " kg",
-                    color,
-                    Modifier.padding(bottom = 10.dp),
-                )
+    val lastDate = progress.points.lastOrNull()?.date?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
+    val inRange = progress.points.filter { p ->
+        val days = range.days ?: return@filter true
+        val d = runCatching { LocalDate.parse(p.date.take(10)) }.getOrNull() ?: return@filter true
+        lastDate == null || !d.isBefore(lastDate.minusDays(days))
+    }
+    if (shownMetric != null) {
+        item {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillSelector(available.map { it to it.label }, shownMetric, { it?.let(onMetric) })
+                PillSelector(Range.entries.map { it to it.label }, range, { it?.let(onRange) })
             }
-            Text(
-                "Desde el ${shortDate(points.first().date)} · ${values.size} sesiones",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.size(16.dp))
-            LineChart(values, Modifier.fillMaxWidth().height(170.dp))
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                Text(shortDate(points.first().date), style = MaterialTheme.typography.labelSmall, color = TrainColors.textMuted)
-                Spacer(Modifier.weight(1f))
-                Text(shortDate(points.last().date), style = MaterialTheme.typography.labelSmall, color = TrainColors.textMuted)
+        }
+        val points = inRange.filter { shownMetric.of(it) != null }
+        val values = points.map { shownMetric.of(it)!! }
+        item {
+            TrainCard(modifier = Modifier.padding(horizontal = 20.dp), padding = 18.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        shownMetric.title,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (shownMetric.help != null) InfoButton(shownMetric.helpTitle!!, shownMetric.help, label = "¿Qué es?")
+                }
+                if (values.isEmpty()) {
+                    Text(
+                        "No hay sesiones en este periodo.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                } else {
+                    val last = values.last()
+                    val delta = last - values.first()
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(formatKg(if (shownMetric == Metric.VOLUME) Math.round(last).toDouble() else last), style = MaterialTheme.typography.displayMedium)
+                        Text(
+                            " ${shownMetric.unit}",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                        Spacer(Modifier.weight(1f))
+                        if (values.size > 1) {
+                            val color = if (delta >= 0) TrainColors.train else TrainColors.light
+                            val pct = if (values.first() > 0) " (${"%+.0f".format(delta / values.first() * 100)} %)" else ""
+                            Pill(
+                                (if (delta >= 0) "▲ " else "▼ ") + formatKg(Math.round(kotlin.math.abs(delta) * 10) / 10.0) + " kg" + pct,
+                                color,
+                                Modifier.padding(bottom = 10.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        "Desde el ${shortDate(points.first().date)} · ${values.size} ${if (values.size == 1) "sesión" else "sesiones"}" +
+                            " · máx. ${formatKg(Math.round(values.max() * 10) / 10.0)} kg",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.size(16.dp))
+                    LineChart(values, Modifier.fillMaxWidth().height(170.dp))
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                        Text(shortDate(points.first().date), style = MaterialTheme.typography.labelSmall, color = TrainColors.textMuted)
+                        Spacer(Modifier.weight(1f))
+                        Text(shortDate(points.last().date), style = MaterialTheme.typography.labelSmall, color = TrainColors.textMuted)
+                    }
+                }
             }
         }
     }
     item { SectionLabel("Sesiones", Modifier.padding(horizontal = 20.dp)) }
-    items(progress.points.reversed().take(12), key = { it.sessionId }) { pt ->
+    items(inRange.reversed().take(12), key = { it.sessionId }) { pt ->
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
