@@ -253,6 +253,25 @@ data class Progress(
     val points: List<ProgressPoint>,
 )
 
+/** Pautas de hidratación y macros (T22, `GET /users/{id}/nutrition`). */
+@Serializable
+data class Nutrition(
+    @SerialName("user_id") val userId: Long,
+    @SerialName("weight_kg") val weightKg: Double,
+    val goal: String,
+    @SerialName("water_rest_l") val waterRestL: Double,
+    @SerialName("water_training_l") val waterTrainingL: Double,
+    @SerialName("water_pre_workout_ml") val waterPreWorkoutMl: List<Int>,
+    @SerialName("protein_g") val proteinG: Int,
+    @SerialName("protein_per_meal_g") val proteinPerMealG: Int,
+    @SerialName("energy_kcal") val energyKcal: Int? = null,
+    @SerialName("fat_g") val fatG: Int? = null,
+    @SerialName("carbs_g") val carbsG: Int? = null,
+    val method: String,
+    val notes: List<String> = emptyList(),
+    val disclaimer: String,
+)
+
 @Serializable
 data class ChatMessage(val role: ChatRole, val content: String)
 

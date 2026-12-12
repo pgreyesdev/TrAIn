@@ -4,7 +4,7 @@
     "title": "TrAIn API",
     "summary": "Contrato entre la app Android y el backend de TrAIn (T03).",
     "description": "Servidor simulado: datos en memoria y recomendaciones fijas. Ver docs/api.md.",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "paths": {
     "/health": {
@@ -781,6 +781,58 @@
         }
       }
     },
+    "/users/{user_id}/nutrition": {
+      "get": {
+        "tags": [
+          "nutrition"
+        ],
+        "summary": "Get Nutrition",
+        "operationId": "get_nutrition_users__user_id__nutrition_get",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Nutrition"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/chat": {
       "post": {
         "tags": [
@@ -1135,7 +1187,7 @@
             "type": "string",
             "title": "Api Version",
             "examples": [
-              "1.1.0"
+              "1.2.0"
             ]
           },
           "database": {
@@ -1373,6 +1425,148 @@
           "name"
         ],
         "title": "MuscleGroup"
+      },
+      "Nutrition": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "weight_kg": {
+            "type": "number",
+            "title": "Weight Kg",
+            "description": "Latest body measurement used"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/Goal"
+          },
+          "water_rest_l": {
+            "type": "number",
+            "title": "Water Rest L",
+            "description": "Litres per day on rest days",
+            "examples": [
+              2.7
+            ]
+          },
+          "water_training_l": {
+            "type": "number",
+            "title": "Water Training L",
+            "description": "Rest-day water plus the session's sweat",
+            "examples": [
+              3.3
+            ]
+          },
+          "water_pre_workout_ml": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Water Pre Workout Ml",
+            "description": "[min, max] about 4 h before",
+            "examples": [
+              [
+                400,
+                550
+              ]
+            ]
+          },
+          "protein_g": {
+            "type": "integer",
+            "title": "Protein G",
+            "examples": [
+              137
+            ]
+          },
+          "protein_per_meal_g": {
+            "type": "integer",
+            "title": "Protein Per Meal G",
+            "examples": [
+              34
+            ]
+          },
+          "energy_kcal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Kcal",
+            "description": "null without height or birth date",
+            "examples": [
+              2850
+            ]
+          },
+          "fat_g": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fat G",
+            "examples": [
+              69
+            ]
+          },
+          "carbs_g": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carbs G",
+            "examples": [
+              420
+            ]
+          },
+          "method": {
+            "type": "string",
+            "title": "Method",
+            "description": "'mifflin_st_jeor' or 'solo_peso'",
+            "examples": [
+              "mifflin_st_jeor"
+            ]
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "disclaimer": {
+            "type": "string",
+            "title": "Disclaimer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user_id",
+          "weight_kg",
+          "goal",
+          "water_rest_l",
+          "water_training_l",
+          "water_pre_workout_ml",
+          "protein_g",
+          "protein_per_meal_g",
+          "energy_kcal",
+          "fat_g",
+          "carbs_g",
+          "method",
+          "notes",
+          "disclaimer"
+        ],
+        "title": "Nutrition",
+        "description": "Daily hydration and macronutrient guidelines (``app/rules/nutrition.py``)."
       },
       "Program": {
         "properties": {
@@ -2786,6 +2980,10 @@
     {
       "name": "progress",
       "description": "Evolución por ejercicio (capa 3)"
+    },
+    {
+      "name": "nutrition",
+      "description": "Módulo de reglas: hidratación y macronutrientes"
     },
     {
       "name": "chat",

@@ -470,3 +470,50 @@ def get_progress(
 def _round(value: float | None, digits: int = 2) -> float | None:
     """REAL columns come back as float32 noise (104.00000762...)."""
     return None if value is None else round(value, digits)
+
+
+# ---------------------------------------------------------------------------
+# Nutrition (rules module, T22)
+# ---------------------------------------------------------------------------
+
+
+def get_nutrition(conn: psycopg.Connection, user_id: int, today: dt.date | None = None) -> s.Nutrition:
+    from app.rules import nutrition
+
+    user = get_user(conn, user_id)
+    if user.weight_kg is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"El usuario {user_id} no tiene ningún peso registrado")
+    minutes = fetch_one(
+        conn,
+        "SELECT avg(duracion_min)::float8 AS m FROM (SELECT duracion_min FROM sesion "
+        "WHERE usuario_id = %(uid)s AND duracion_min IS NOT NULL ORDER BY fecha DESC, id DESC LIMIT 10) x",
+        {"uid": user_id},
+    )["m"]
+    result = nutrition.plan(
+        nutrition.NutritionInput(
+            weight_kg=user.weight_kg,
+            goal=user.goal,
+            days_per_week=user.days_per_week,
+            sex=user.sex,
+            height_cm=user.height_cm,
+            birth_date=user.birth_date,
+            session_minutes=minutes,
+        ),
+        today,
+    )
+    return s.Nutrition(
+        user_id=user_id,
+        weight_kg=user.weight_kg,
+        goal=user.goal,
+        water_rest_l=result.water_rest_l,
+        water_training_l=result.water_training_l,
+        water_pre_workout_ml=list(result.water_pre_workout_ml),
+        protein_g=result.protein_g,
+        protein_per_meal_g=result.protein_per_meal_g,
+        energy_kcal=result.energy_kcal,
+        fat_g=result.fat_g,
+        carbs_g=result.carbs_g,
+        method=result.method,
+        notes=result.notes,
+        disclaimer=nutrition.DISCLAIMER,
+    )

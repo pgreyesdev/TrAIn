@@ -21,7 +21,7 @@ from app.config import get_settings
 from app.db import create_pool
 from app.ml import predictor
 from app.mock import TAGS
-from app.routers import catalog, chat, progress, recommendations, sessions, system, users
+from app.routers import catalog, chat, nutrition, progress, recommendations, sessions, system, users
 
 log = logging.getLogger("app")
 
@@ -65,7 +65,7 @@ def create_app() -> FastAPI:
         openapi_tags=TAGS,
         lifespan=lifespan,
     )
-    for module in (system, catalog, users, sessions, recommendations, progress, chat):
+    for module in (system, catalog, users, sessions, recommendations, progress, nutrition, chat):
         app.include_router(module.router)
 
     @app.exception_handler(Exception)

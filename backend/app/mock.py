@@ -46,6 +46,7 @@ TAGS = [
     {"name": "sessions", "description": "Registro de sesiones y series (capa 2)"},
     {"name": "recommendations", "description": "Motor de IA: cargas, estado y fatiga"},
     {"name": "progress", "description": "Evolución por ejercicio (capa 3)"},
+    {"name": "nutrition", "description": "Módulo de reglas: hidratación y macronutrientes"},
     {"name": "chat", "description": "Agente conversacional"},
 ]
 
@@ -424,6 +425,46 @@ def get_progress(
             )
         )
     return s.Progress(user_id=user_id, exercise_id=ex.id, exercise_name=ex.name, points=points)
+
+
+@app.get(
+    "/users/{user_id}/nutrition",
+    response_model=s.Nutrition,
+    responses=NOT_FOUND,
+    tags=["nutrition"],
+)
+def get_nutrition(user_id: int) -> s.Nutrition:
+    from app.rules import nutrition
+
+    user = store.user(user_id)
+    minutes = [x.duration_min for x in store.sessions[user_id] if x.duration_min]
+    r = nutrition.plan(
+        nutrition.NutritionInput(
+            weight_kg=user.weight_kg or 70.0,
+            goal=user.goal,
+            days_per_week=user.days_per_week,
+            sex=user.sex,
+            height_cm=user.height_cm,
+            birth_date=user.birth_date,
+            session_minutes=sum(minutes) / len(minutes) if minutes else None,
+        )
+    )
+    return s.Nutrition(
+        user_id=user_id,
+        weight_kg=user.weight_kg or 70.0,
+        goal=user.goal,
+        water_rest_l=r.water_rest_l,
+        water_training_l=r.water_training_l,
+        water_pre_workout_ml=list(r.water_pre_workout_ml),
+        protein_g=r.protein_g,
+        protein_per_meal_g=r.protein_per_meal_g,
+        energy_kcal=r.energy_kcal,
+        fat_g=r.fat_g,
+        carbs_g=r.carbs_g,
+        method=r.method,
+        notes=r.notes,
+        disclaimer=nutrition.DISCLAIMER,
+    )
 
 
 @app.post("/chat", response_model=s.ChatResponse, responses=NOT_FOUND, tags=["chat"])

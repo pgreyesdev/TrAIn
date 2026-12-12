@@ -68,6 +68,8 @@ class TrainRepository(
 
     suspend fun progress(exerciseId: Int) = apiCall { api.progress(userId, exerciseId) }
 
+    suspend fun nutrition() = apiCall { api.nutrition(userId) }
+
     suspend fun recentSessions(limit: Int = 10) = apiCall { api.sessions(userId, limit = limit) }
 
     suspend fun saveSession(session: SessionCreate) = apiCall { api.createSession(session) }.onSuccess {
