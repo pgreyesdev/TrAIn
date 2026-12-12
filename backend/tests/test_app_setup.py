@@ -58,21 +58,24 @@ def test_env_file_with_inline_comments_and_environment_wins(env: pytest.MonkeyPa
 
 
 @pytest.mark.parametrize(
-    ("provider", "anthropic_key", "openai_key", "configured"),
+    ("provider", "anthropic_key", "openai_key", "used", "configured"),
     [
-        ("anthropic", "sk-ant", "", True),
-        ("anthropic", "", "sk-openai", False),  # the key of the other provider does not count
-        ("openai", "", "sk-openai", True),
-        ("openai", "sk-ant", "", False),
+        ("anthropic", "sk-ant", "", "anthropic", True),
+        ("anthropic", "", "sk-openai", "openai", True),  # only the other key: use that provider
+        ("openai", "", "sk-openai", "openai", True),
+        ("openai", "sk-ant", "", "anthropic", True),
+        ("openai", "sk-ant", "sk-openai", "openai", True),
+        ("anthropic", "", "", "anthropic", False),
     ],
 )
 def test_llm_configured_follows_the_provider(
-    env: pytest.MonkeyPatch, provider: str, anthropic_key: str, openai_key: str, configured: bool
+    env: pytest.MonkeyPatch, provider: str, anthropic_key: str, openai_key: str, used: str, configured: bool
 ) -> None:
     env.setenv("LLM_PROVIDER", provider)
     env.setenv("ANTHROPIC_API_KEY", anthropic_key)
     env.setenv("OPENAI_API_KEY", openai_key)
-    assert get_settings().llm_configured is configured
+    settings = get_settings()
+    assert settings.llm_provider == used and settings.llm_configured is configured
 
 
 def test_starts_without_database_or_models(env: pytest.MonkeyPatch, tmp_path: Path) -> None:
