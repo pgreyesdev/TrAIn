@@ -1,6 +1,6 @@
 # Contrato de la API app ↔ backend (T03)
 
-Versión **1.1.0** · 06/12/2026 · Pablo (+ Sergio para revisar). 1.1.0 añade `GET /users` y `DELETE /sessions/{session_id}` (T17).
+Versión **1.1.0** · 06/12/2026 · Pablo (+ Sergio para revisar). 1.1.0 añade `GET /users` y `DELETE /sessions/{session_id}` (T17); 1.2.0, `GET /users/{user_id}/nutrition` (T22).
 
 Este documento fija cómo se hablan la app Android y el backend para que ambos se desarrollen en paralelo (T13–T14 en el backend, T16–T18 y T21 en la app).
 
@@ -56,6 +56,7 @@ Si este documento y `schemas.py` no coinciden, manda `schemas.py`, y hay que cor
 | DELETE | `/sessions/{session_id}?user_id=` | Registrar (deshacer) | Pablo |
 | GET | `/users/{user_id}/recommendations` | Hoy | Sergio + Adrián |
 | GET | `/users/{user_id}/progress` | Progreso | Sergio |
+| GET | `/users/{user_id}/nutrition` | Hoy (hidratación y macros) | Adrián |
 | POST | `/chat` | Chat | Pablo |
 
 Añadidos respecto a la lista mínima de `CLAUDE.md`: `/health`, `/catalog/muscle-groups` y `/users/{user_id}/program` (la pantalla Registrar necesita los ejercicios del día de rutina antes de que haya recomendación).
@@ -336,6 +337,21 @@ Puntos de más antiguo a más reciente. `top_load_kg` es `carga_efectiva_top` (e
 | `top_rpe` | `rpe_top` |
 | `volume_kg` | `volumen_kg` |
 | `working_sets` | `series_efectivas` |
+
+### 3.7b `GET /users/{user_id}/nutrition` (T22, módulo de reglas)
+
+Pautas diarias de hidratación y macronutrientes calculadas con `backend/app/rules/nutrition.py` (sin modelos entrenados), a partir del último peso, el objetivo, los días por semana y la duración media de las últimas sesiones:
+
+```json
+{"user_id": 1, "weight_kg": 80.0, "goal": "hipertrofia", "water_rest_l": 2.8, "water_training_l": 3.4,
+ "water_pre_workout_ml": [400, 550], "protein_g": 144, "protein_per_meal_g": 36, "energy_kcal": 3030,
+ "fat_g": 72, "carbs_g": 448, "method": "mifflin_st_jeor", "notes": ["..."], "disclaimer": "Pautas orientativas..."}
+```
+
+- Agua: 35 ml/kg al día, nunca por debajo de la ingesta adecuada de la EFSA (2,0 l mujeres, 2,5 l hombres); en días de entrenamiento, +0,6 l por hora de sesión (ACSM). Antes de entrenar, 5-7 ml/kg.
+- Energía (Mifflin-St Jeor × factor por días de entrenamiento, ajustada al objetivo: −15 % pérdida de grasa, +10 % hipertrofia, +5 % fuerza). Sin altura o fecha de nacimiento, `energy_kcal`, `fat_g` y `carbs_g` son `null` y `method` es `solo_peso`.
+- Proteína 1,4-2,0 g/kg según el objetivo (ISSN), en 4 comidas; grasa 0,9 g/kg (al menos el 20 % de la energía); hidratos, el resto.
+- 404 si el usuario no existe; 409 si no tiene ningún peso registrado.
 
 ### 3.8 Correspondencia de nombres con la BD
 

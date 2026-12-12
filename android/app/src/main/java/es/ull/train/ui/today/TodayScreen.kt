@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import es.ull.train.data.MuscleGroup
+import es.ull.train.data.Nutrition
+import es.ull.train.ui.common.Stat
 import es.ull.train.ui.common.Disclaimer
 import es.ull.train.ui.common.Help
 import es.ull.train.ui.common.InfoButton
@@ -68,12 +70,13 @@ fun TodayScreen(repository: TrainRepository, onStartWorkout: () -> Unit = {}) {
     val state by vm.state.collectAsStateWithLifecycle()
     val questionnaire by vm.questionnaire.collectAsStateWithLifecycle()
     val muscleGroups by vm.muscleGroups.collectAsStateWithLifecycle()
+    val nutrition by vm.nutrition.collectAsStateWithLifecycle()
 
     when (val rec = state.recommendation) {
         null -> QuestionnaireContent(questionnaire, vm::updateQuestionnaire, vm::requestRecommendation, muscleGroups)
         Loadable.Loading -> LoadingBox()
         is Loadable.Failed -> ErrorBox(rec.message, onRetry = vm::requestRecommendation)
-        is Loadable.Ready -> RecommendationContent(rec.data, onEdit = vm::editQuestionnaire, onStartWorkout = onStartWorkout)
+        is Loadable.Ready -> RecommendationContent(rec.data, onEdit = vm::editQuestionnaire, onStartWorkout = onStartWorkout, nutrition = nutrition)
     }
 }
 
@@ -209,7 +212,12 @@ private fun DayStatus.look() = when (this) {
 }
 
 @Composable
-fun RecommendationContent(rec: Recommendation, onEdit: () -> Unit, onStartWorkout: () -> Unit = {}) {
+fun RecommendationContent(
+    rec: Recommendation,
+    onEdit: () -> Unit,
+    onStartWorkout: () -> Unit = {},
+    nutrition: Nutrition? = null,
+) {
     LazyColumn(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -230,6 +238,10 @@ fun RecommendationContent(rec: Recommendation, onEdit: () -> Unit, onStartWorkou
                 }
             }
             items(rec.loads, key = { it.exerciseId }) { LoadRow(it) }
+        }
+        if (nutrition != null) {
+            item { SectionLabel("Hidratación y nutrición") }
+            item { NutritionCard(nutrition, trainingDay = rec.status != DayStatus.REST) }
         }
         item {
             if (rec.loads.isNotEmpty()) {
@@ -400,4 +412,50 @@ private fun ChangePill(load: LoadRecommendation) {
     }
     val label = if (load.loadType == "asistida" && change != null && change != 0.0) "$text asist." else text
     Pill(if (load.capped) "$label · tope" else label, color, Modifier.padding(top = 4.dp))
+}
+
+/** Pautas del módulo de reglas (T22): agua del día y macros. */
+@Composable
+fun NutritionCard(n: Nutrition, trainingDay: Boolean) {
+    TrainCard {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(formatKg(if (trainingDay) n.waterTrainingL else n.waterRestL), style = MaterialTheme.typography.displaySmall, color = TrainColors.info)
+            Text(
+                " litros de agua hoy",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
+        Text(
+            buildString {
+                append(if (trainingDay) "Día de entrenamiento (${formatKg(n.waterRestL)} l en descanso)" else "Día de descanso (${formatKg(n.waterTrainingL)} l si entrenas)")
+                if (n.waterPreWorkoutMl.size == 2) append(" · antes de entrenar, ${n.waterPreWorkoutMl[0]}-${n.waterPreWorkoutMl[1]} ml")
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.size(14.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Stat("${n.proteinG} g", "proteína", Modifier.weight(1f), color = TrainColors.lime)
+            Stat(n.carbsG?.let { "$it g" } ?: "—", "hidratos", Modifier.weight(1f))
+            Stat(n.fatG?.let { "$it g" } ?: "—", "grasas", Modifier.weight(1f))
+            Stat(n.energyKcal?.let { "$it" } ?: "—", "kcal", Modifier.weight(1f))
+        }
+        Text(
+            "Unos ${n.proteinPerMealG} g de proteína en cada una de 4 comidas.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        n.notes.forEach {
+            Text("• $it", style = MaterialTheme.typography.bodySmall, color = TrainColors.text, modifier = Modifier.padding(top = 6.dp))
+        }
+        Text(
+            n.disclaimer,
+            style = MaterialTheme.typography.labelSmall,
+            color = TrainColors.textMuted,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
 }

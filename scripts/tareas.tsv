@@ -20,8 +20,8 @@ T18	App Android	Pantalla Progreso con gráficas por ejercicio	Pablo	P	Android St
 T19	Agente	Base de conocimiento (RAG) e instrucciones de seguridad	Pablo	P, S, A	Fuentes fiables de entrenamiento, Python	2026-11-30	2026-12-06	8	—	H4	pendiente
 T20	Agente	Capa LLM intercambiable, herramientas y endpoint /chat	Pablo	P, S	API de Claude u OpenAI, FastAPI	2026-12-07	2026-12-14	10	T13, T19	H4	pendiente
 T21	Agente	Pantalla Chat en la app	Pablo	P	Android Studio, Jetpack Compose	2026-12-14	2026-12-17	6	T20	H4	pendiente
-T22	Opcional	Módulo de Reglas: hidratación y macronutrientes (opcional)	Adrián	A	Python, FastAPI	2026-12-10	2026-12-16	6	H1 a H4 cumplidos	H5	pendiente
-T23	Integración	Integración de extremo a extremo y corrección de errores	Pablo	P, S, A	Backend, app, emulador / móvil Android	2026-12-17	2026-12-20	12	T15, T18, T21	H5	pendiente
+T22	Opcional	Módulo de Reglas: hidratación y macronutrientes (opcional)	Adrián	A	Python, FastAPI	2026-12-10	2026-12-16	6	H1 a H4 cumplidos	H5	hecha
+T23	Integración	Integración de extremo a extremo y corrección de errores	Pablo	P, S, A	Backend, app, emulador / móvil Android	2026-12-17	2026-12-20	12	T15, T18, T21	H5	hecha
 T24	Integración	Evaluación del agente (30 preguntas) y comparativa Claude / OpenAI	Pablo	P, S, A	API de Claude y OpenAI, hoja de cálculo	2026-12-17	2026-12-20	8	T15, T18, T21	H5	pendiente
 T25	Cierre	Elaboración del informe final (memoria)	Pablo	P, S, A	Procesador de textos, resultados de evaluación	2027-01-07	2027-01-11	18	T23, T24	H6	pendiente
 T26	Cierre	Elaboración de la presentación y vídeo de demostración	Pablo	P, S, A	Software de presentaciones, grabador de pantalla	2027-01-08	2027-01-12	10	T25	H7	pendiente

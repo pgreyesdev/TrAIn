@@ -170,4 +170,17 @@ class ApiContractTest {
         session.signOut()
         assertNull(LocalUserSession(store).userId.value)
     }
+
+    @Test
+    fun nutritionParses() = runTest {
+        respond(
+            """{"user_id":1,"weight_kg":70.0,"goal":"fuerza","water_rest_l":2.5,"water_training_l":3.1,
+                "water_pre_workout_ml":[350,500],"protein_g":119,"protein_per_meal_g":30,"energy_kcal":null,
+                "fat_g":null,"carbs_g":null,"method":"solo_peso","notes":["a"],"disclaimer":"Pautas orientativas"}""",
+        )
+        val n = repo.nutrition().getOrThrow()
+        assertEquals("/users/1/nutrition", server.takeRequest().path)
+        assertEquals(119, n.proteinG)
+        assertNull(n.energyKcal)
+    }
 }

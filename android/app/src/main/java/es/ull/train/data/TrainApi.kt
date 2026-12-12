@@ -66,6 +66,9 @@ interface TrainApi {
         @Query("to") to: String? = null,
     ): Progress
 
+    @GET("users/{userId}/nutrition")
+    suspend fun nutrition(@Path("userId") userId: Long): Nutrition
+
     @POST("chat")
     suspend fun chat(@Body request: ChatRequest): ChatResponse
 }

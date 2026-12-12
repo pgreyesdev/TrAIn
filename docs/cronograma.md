@@ -34,9 +34,9 @@ gantt
   T20 Capa LLM intercambiable, herramientas y endpoint /chat :t20, 2026-12-07, 2026-12-14
   T21 Pantalla Chat en la app :t21, 2026-12-14, 2026-12-17
   section Opcional
-  T22 Módulo de Reglas - hidratación y macronutrientes :t22, 2026-12-10, 2026-12-16
+  T22 Módulo de Reglas - hidratación y macronutrientes :done, t22, 2026-12-10, 2026-12-16
   section Integración
-  T23 Integración de extremo a extremo y corrección de errores :t23, 2026-12-17, 2026-12-20
+  T23 Integración de extremo a extremo y corrección de errores :done, t23, 2026-12-17, 2026-12-20
   T24 Evaluación del agente (30 preguntas) y comparativa Claude / OpenAI :t24, 2026-12-17, 2026-12-20
   section Cierre
   T25 Elaboración del informe final (memoria) :t25, 2027-01-07, 2027-01-11

@@ -134,7 +134,7 @@ Endpoints mínimos:
 - Retrofit + kotlinx.serialization, ViewModel + StateFlow. Backend en `http://10.0.2.2:8000` desde el emulador.
 
 ## Opcional: Módulo de Reglas (Adrián)
-`rules/nutrition.py`: hidratación y macros según peso, objetivo y actividad. Solo si se cumplen los hitos H1–H4.
+`rules/nutrition.py`: hidratación y macros según peso, objetivo y actividad. Hecho (T22): `backend/app/rules/nutrition.py`, `GET /users/{id}/nutrition` y tarjeta en Hoy (ver `docs/api.md` §3.7b).
 
 ## Fuera del MVP
 Login y multiusuario real, iOS, Google Play, datos reales o wearables, ajuste fino de LLMs.
