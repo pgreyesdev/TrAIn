@@ -37,6 +37,10 @@ import es.ull.train.ui.log.StartContent
 import es.ull.train.ui.log.WorkoutContent
 import es.ull.train.ui.profile.ProfileContent
 import es.ull.train.ui.users.NewUserContent
+import es.ull.train.ui.routine.RoutineContent
+import es.ull.train.ui.routine.RoutineExercise
+import es.ull.train.ui.routine.RoutineUiState
+import es.ull.train.data.SplitOption
 import es.ull.train.ui.users.NewUserForm
 import es.ull.train.ui.users.UsersContent
 import es.ull.train.ui.auth.AuthStep
@@ -181,6 +185,31 @@ class ScreenshotTest {
                 SAMPLE_PROGRAM,
                 null,
                 signedIn = SignedInUser(1, "token", "ana@example.com", "Ana"),
+            )
+        }
+    }
+
+    @Test
+    fun routine() = shot("8_rutina") {
+        val days = listOf(
+            listOf(RoutineExercise(20, "Barbell Back Squat", "Quads", sets = 4, reps = 6), RoutineExercise(21, "Romanian Deadlift", "Posterior chain", sets = 3, reps = 8),
+                RoutineExercise(22, "Leg Press", "Quads", sets = 3, reps = 10), RoutineExercise(23, "Standing Calf Raise", "Core and calves", sets = 3, reps = 12, rpe = 8.5)),
+            listOf(RoutineExercise(1, "Barbell Bench Press", "Chest", sets = 4, reps = 6), RoutineExercise(5, "Barbell Row", "Back", sets = 3, reps = 10),
+                RoutineExercise(8, "Seated Dumbbell Shoulder Press", "Shoulder", sets = 3, reps = 10, rpe = 8.5), RoutineExercise(12, "Pull-ups", "Back", "corporal_lastre", sets = 3, reps = 6),
+                RoutineExercise(40, "Plank", "Core and calves", "tiempo", sets = 3, reps = 45, rpe = null, inLoadModel = false)),
+            listOf(RoutineExercise(24, "Deadlift", "Posterior chain", sets = 3, reps = 5)),
+            listOf(RoutineExercise(2, "Incline Dumbbell Press", "Chest", sets = 3, reps = 10)),
+        )
+        RoutineContent(SAMPLE_PROGRAM.copy(version = 2), RoutineUiState(program = Loadable.Ready(SAMPLE_PROGRAM), days = days, selectedDay = 1, dirty = true))
+    }
+
+    @Test
+    fun newUserSplit() = shot("0c_nuevo_usuario_division") {
+        CompositionLocalProvider(LocalProfileAction provides null) {
+            NewUserContent(
+                NewUserForm(sex = "M", weightKg = "62", heightCm = "168", birthYear = "1999", level = "intermedio", goal = "hipertrofia", daysPerWeek = 4, split = "torso_pierna"),
+                emptyList(), saving = false, onChange = {}, onSubmit = {}, onBack = {},
+                splits = listOf(SplitOption("full_body", listOf(2, 3, 4)), SplitOption("torso_pierna", listOf(4), listOf(4)), SplitOption("ppl", listOf(3, 6)), SplitOption("weider", listOf(5))),
             )
         }
     }

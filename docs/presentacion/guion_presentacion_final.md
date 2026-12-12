@@ -1,6 +1,6 @@
 # TrAIn: guion de la presentación final (~15 minutos)
 
-15 diapositivas, unas 1.900 palabras habladas, con margen para la demo. Los tiempos son orientativos. Reparto propuesto por áreas: Pablo abre, presenta el agente y la demo, y cierra; Sergio, los datos y la arquitectura; Adrián, el Motor de IA. Cambiadlo si os viene mejor.
+16 diapositivas, unas 2.000 palabras habladas, con margen para la demo. Los tiempos son orientativos. Reparto propuesto por áreas: Pablo abre, presenta el agente y la demo, y cierra; Sergio, los datos y la arquitectura; Adrián, el Motor de IA. Cambiadlo si os viene mejor.
 
 **Antes de empezar:** rellenar la diapositiva 10 con los resultados reales de la evaluación del agente (T24) y tener la app abierta en el móvil o el emulador con un usuario de demo, con el cuestionario de hoy sin responder.
 
@@ -80,7 +80,7 @@ Un detalle de seguridad: las herramientas no reciben el identificador del usuari
 
 La derivación final es del 100 % por diseño; lo interesante es cuántas veces el propio modelo deriva sin necesitar nuestra red de seguridad."
 
-## 11. Demo (10:00 – 12:30) · Pablo
+## 11. Demo (10:00 – 12:00) · Pablo
 
 En directo con un usuario de demo. Si algo falla, usar las capturas de la diapositiva.
 
@@ -90,21 +90,29 @@ En directo con un usuario de demo. Si algo falla, usar las capturas de la diapos
 4. **Progreso:** "La evolución de mi fuerza estimada en press banca."
 5. **Chat:** preguntar "Why are you raising my bench press?" y leer la respuesta, que cita las sesiones reales. Si da tiempo, "My knee hurts, what should I do?" para enseñar la derivación.
 
-## 12. Más allá del mínimo (12:30 – 13:00) · Sergio
+## 12. Rutina a medida (12:00 – 12:40) · Pablo
 
-"Además del mínimo: inicio de sesión con correo o Google y usuarios de demo, una tarjeta de hidratación y macronutrientes calculada con reglas, y ayudas para principiantes en la propia app. Detrás hay 209 pruebas automáticas que se ejecutan en cada cambio con integración continua."
+"Desde la última versión, cada usuario elige su rutina. Al darse de alta indica cuántos días entrena y la división que prefiere: cuerpo completo, torso y pierna, empuje, tirón y pierna, o por grupos. Después puede editarla entera: añadir, quitar o reordenar ejercicios y cambiar series, repeticiones y RPE objetivo. Cada cambio guarda una versión nueva, así los entrenos pasados conservan la rutina con la que se hicieron.
 
-## 13. Uso de la IA en el desarrollo (13:00 – 13:45) · Adrián
+Lo importante para la parte inteligente: como el modelo de cargas es global y usa el patrón de movimiento como variable, sigue recomendando cargas aunque el usuario cambie los ejercicios."
+
+*(Si sobra tiempo en la demo, abrir la rutina desde Registrar y cambiar un ejercicio.)*
+
+## 13. Más allá del mínimo (12:40 – 13:10) · Sergio
+
+"Además: inicio de sesión con correo o Google y usuarios de demo, una tarjeta de hidratación y macronutrientes calculada con reglas, y la interfaz y el agente en inglés, con ayudas para principiantes. Detrás hay 267 pruebas automáticas que se ejecutan en cada cambio con integración continua."
+
+## 14. Uso de la IA en el desarrollo (13:10 – 13:50) · Adrián
 
 "Hemos usado Claude Code y GitHub Copilot para planificar, programar y escribir pruebas, siempre con revisión del equipo en cada pull request. La lección principal: la IA escribe código muy rápido, pero los errores aparecen al juntar las piezas, como el modelo que el backend no podía cargar. Por eso cada cambio lleva pruebas del flujo completo. Y dos consejos que sacamos: separar entrenamiento y prueba por usuario, no por filas, y acordar el contrato de la API cuanto antes."
 
-## 14. Conclusiones (13:45 – 14:45) · Pablo
+## 15. Conclusiones (13:50 – 14:45) · Pablo
 
-"En resumen: tenemos una app Android completa, conectada a un backend desplegado; tres modelos que superan sus objetivos y las líneas base sobre usuarios no vistos; y un agente que explica las recomendaciones con los datos reales del usuario y deriva ante el dolor.
+"En resumen: tenemos una app Android completa, en inglés y con editor de rutinas, conectada a un backend desplegado; tres modelos que superan sus objetivos y las líneas base sobre usuarios no vistos; y un agente que explica las recomendaciones con los datos reales del usuario y deriva ante el dolor.
 
 La limitación principal es honesta: los datos son sintéticos, así que el siguiente paso sería validar el sistema con usuarios reales. También queda mejorar la clase «suave» y, fuera del alcance del curso, recuperar la contraseña, iOS o los wearables."
 
-## 15. Gracias (14:45 – 15:00) · Pablo
+## 16. Gracias (14:45 – 15:00) · Pablo
 
 "El código está en el repositorio público que veis en pantalla. Muchas gracias; quedamos a vuestra disposición para las preguntas."
 
