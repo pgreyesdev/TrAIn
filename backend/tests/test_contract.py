@@ -26,6 +26,7 @@ EXPECTED_ROUTES = {
     ("DELETE", "/sessions/{session_id}"),
     ("GET", "/users/{user_id}/recommendations"),
     ("GET", "/users/{user_id}/progress"),
+    ("GET", "/users/{user_id}/nutrition"),
     ("POST", "/chat"),
 }
 

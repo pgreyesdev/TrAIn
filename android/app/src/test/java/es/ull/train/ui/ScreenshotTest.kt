@@ -45,6 +45,10 @@ import es.ull.train.ui.theme.TrainColors
 import es.ull.train.ui.theme.TrainTheme
 import es.ull.train.ui.today.QuestionnaireContent
 import es.ull.train.ui.today.RecommendationContent
+import es.ull.train.ui.today.NutritionCard
+import es.ull.train.data.Nutrition
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -86,6 +90,23 @@ class ScreenshotTest {
 
     @Test
     fun recommendation() = shot("2_hoy_recomendacion") { RecommendationContent(SAMPLE_REC, onEdit = {}) }
+
+    @Test
+    fun nutrition() = shot("2b_hoy_nutricion") {
+        Box(Modifier.padding(horizontal = 20.dp, vertical = 24.dp)) {
+            NutritionCard(
+                Nutrition(
+                    1, 80.0, "hipertrofia", 2.8, 3.4, listOf(400, 550), 144, 36, 3030, 72, 448, "mifflin_st_jeor",
+                    listOf(
+                        "Bebe a lo largo del día y a sorbos durante el entrenamiento; la orina amarillo pálido indica buena hidratación.",
+                        "Una comida con hidratos y algo de proteína 1-3 horas antes de entrenar ayuda a rendir mejor.",
+                    ),
+                    "Pautas orientativas para adultos sanos, no una dieta. Si tienes alguna enfermedad, consulta a un dietista-nutricionista o a tu médico.",
+                ),
+                trainingDay = true,
+            )
+        }
+    }
 
     @Test
     fun log() = shot("3_registrar") {

@@ -21,7 +21,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-API_VERSION = "1.1.0"
+API_VERSION = "1.2.0"
 
 # ---------------------------------------------------------------------------
 # Enumerations (values match the CHECK constraints of schema_postgres.sql)
@@ -392,6 +392,30 @@ class Progress(ApiModel):
     exercise_id: int
     exercise_name: str
     points: list[ProgressPoint] = Field(description="Oldest first")
+
+
+# ---------------------------------------------------------------------------
+# Nutrition (rules module, T22)
+# ---------------------------------------------------------------------------
+
+
+class Nutrition(ApiModel):
+    """Daily hydration and macronutrient guidelines (``app/rules/nutrition.py``)."""
+
+    user_id: int
+    weight_kg: float = Field(description="Latest body measurement used")
+    goal: Goal
+    water_rest_l: float = Field(examples=[2.7], description="Litres per day on rest days")
+    water_training_l: float = Field(examples=[3.3], description="Rest-day water plus the session's sweat")
+    water_pre_workout_ml: list[int] = Field(examples=[[400, 550]], description="[min, max] about 4 h before")
+    protein_g: int = Field(examples=[137])
+    protein_per_meal_g: int = Field(examples=[34])
+    energy_kcal: int | None = Field(examples=[2850], description="null without height or birth date")
+    fat_g: int | None = Field(examples=[69])
+    carbs_g: int | None = Field(examples=[420])
+    method: str = Field(examples=["mifflin_st_jeor"], description="'mifflin_st_jeor' or 'solo_peso'")
+    notes: list[str]
+    disclaimer: str
 
 
 # ---------------------------------------------------------------------------
