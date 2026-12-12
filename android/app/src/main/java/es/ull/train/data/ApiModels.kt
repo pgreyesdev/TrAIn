@@ -100,6 +100,8 @@ data class UserCreate(
     val level: String,
     val goal: String,
     @SerialName("days_per_week") val daysPerWeek: Int,
+    /** T26: null = la división por defecto para esos días. */
+    val split: String? = null,
 )
 
 @Serializable
@@ -124,9 +126,40 @@ data class Program(
     @SerialName("start_date") val startDate: String,
     val days: List<ProgramDay>,
     @SerialName("next_day") val nextDay: Int,
+    val version: Int = 1,
 ) {
     val today: ProgramDay? get() = days.firstOrNull { it.day == nextDay }
 }
+
+/** Una fila de `GET /catalog/splits` (T26). */
+@Serializable
+data class SplitOption(
+    val split: String,
+    @SerialName("days_per_week") val daysPerWeek: List<Int>,
+    @SerialName("default_for") val defaultFor: List<Int> = emptyList(),
+)
+
+/** `POST /users/{id}/program` (T26): rutina nueva generada automáticamente. */
+@Serializable
+data class ProgramGenerate(
+    @SerialName("days_per_week") val daysPerWeek: Int,
+    val split: String? = null,
+)
+
+@Serializable
+data class ProgramExerciseIn(
+    @SerialName("exercise_id") val exerciseId: Int,
+    @SerialName("target_sets") val targetSets: Int,
+    @SerialName("target_reps") val targetReps: Int? = null,
+    @SerialName("target_rpe") val targetRpe: Double? = null,
+)
+
+@Serializable
+data class ProgramDayIn(val exercises: List<ProgramExerciseIn>)
+
+/** `PUT /users/{id}/program` (T26): la rutina editada; el día N es `days[N-1]`. */
+@Serializable
+data class ProgramUpdate(val days: List<ProgramDayIn>, val split: String? = null)
 
 /** Cuestionario corto previo al entrenamiento. Todas las respuestas son opcionales. */
 @Serializable

@@ -4,7 +4,7 @@
     "title": "TrAIn API",
     "summary": "Contrato entre la app Android y el backend de TrAIn (T03).",
     "description": "Servidor simulado: datos en memoria y recomendaciones fijas. Ver docs/api.md.",
-    "version": "1.3.0"
+    "version": "1.4.0"
   },
   "paths": {
     "/health": {
@@ -71,6 +71,31 @@
                   },
                   "type": "array",
                   "title": "Response List Muscle Groups Catalog Muscle Groups Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalog/splits": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "List Splits",
+        "operationId": "list_splits_catalog_splits_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SplitOption"
+                  },
+                  "type": "array",
+                  "title": "Response List Splits Catalog Splits Get"
                 }
               }
             }
@@ -247,6 +272,128 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Generate Program",
+        "description": "Mock: the same fixed templates with the new number of days, as a new version.",
+        "operationId": "generate_program_users__user_id__program_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramGenerate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Update Program",
+        "description": "Mock: saves the edited routine as a new version.",
+        "operationId": "update_program_users__user_id__program_put",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramUpdate"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1400,7 +1547,7 @@
           "reply": {
             "type": "string",
             "title": "Reply",
-            "description": "Always a Spanish text the app can show as is"
+            "description": "Always an English text the app can show as is"
           },
           "tools_used": {
             "items": {
@@ -1465,7 +1612,7 @@
             "type": "string",
             "title": "Detail",
             "examples": [
-              "Usuario 999 no encontrado"
+              "User 999 not found"
             ]
           }
         },
@@ -1674,7 +1821,7 @@
             "type": "string",
             "title": "Api Version",
             "examples": [
-              "1.3.0"
+              "1.4.0"
             ]
           },
           "database": {
@@ -1748,8 +1895,9 @@
           "exercise_name": {
             "type": "string",
             "title": "Exercise Name",
+            "description": "English name (nombre_en)",
             "examples": [
-              "Press banca con barra"
+              "Barbell Bench Press"
             ]
           },
           "load_type": {
@@ -1925,8 +2073,9 @@
           "name": {
             "type": "string",
             "title": "Name",
+            "description": "English name",
             "examples": [
-              "Pecho"
+              "Chest"
             ]
           }
         },
@@ -2114,6 +2263,13 @@
             "minimum": 1.0,
             "title": "Next Day",
             "description": "Routine day due today: the one after the last session's day, cyclic"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "description": "1 for the user's first program, +1 per change (T26)",
+            "default": 1
           }
         },
         "additionalProperties": false,
@@ -2155,6 +2311,26 @@
         ],
         "title": "ProgramDay"
       },
+      "ProgramDayIn": {
+        "properties": {
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramExerciseIn"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Exercises"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "exercises"
+        ],
+        "title": "ProgramDayIn",
+        "description": "One routine day; ``order`` is the position in ``exercises``."
+      },
       "ProgramExercise": {
         "properties": {
           "order": {
@@ -2174,8 +2350,9 @@
           "exercise_name": {
             "type": "string",
             "title": "Exercise Name",
+            "description": "English name (nombre_en)",
             "examples": [
-              "Press banca con barra"
+              "Barbell Bench Press"
             ]
           },
           "load_type": {
@@ -2230,6 +2407,131 @@
           "target_rpe"
         ],
         "title": "ProgramExercise"
+      },
+      "ProgramExerciseIn": {
+        "properties": {
+          "exercise_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Exercise Id",
+            "examples": [
+              1
+            ]
+          },
+          "target_sets": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Target Sets",
+            "examples": [
+              3
+            ]
+          },
+          "target_reps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 600.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Reps",
+            "description": "Seconds when load_type is 'tiempo'",
+            "examples": [
+              8
+            ]
+          },
+          "target_rpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Rpe",
+            "description": "6-10 in steps of 0.5",
+            "examples": [
+              8.0
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "exercise_id",
+          "target_sets"
+        ],
+        "title": "ProgramExerciseIn"
+      },
+      "ProgramGenerate": {
+        "properties": {
+          "days_per_week": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 2.0,
+            "title": "Days Per Week",
+            "examples": [
+              4
+            ]
+          },
+          "split": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Split"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null = default",
+            "examples": [
+              "torso_pierna"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "days_per_week"
+        ],
+        "title": "ProgramGenerate",
+        "description": "``POST /users/{id}/program`` (T26): build a new routine automatically."
+      },
+      "ProgramUpdate": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramDayIn"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 2,
+            "title": "Days"
+          },
+          "split": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Split"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: keep the current split if the number of days is the same, else 'otro'"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "days"
+        ],
+        "title": "ProgramUpdate",
+        "description": "``PUT /users/{id}/program`` (T26): the whole routine edited by the user. It is\nsaved as a new version (the previous one is kept, inactive). Day N is ``days[N-1]``."
       },
       "Progress": {
         "properties": {
@@ -2503,7 +2805,7 @@
             "maxLength": 500,
             "title": "Explanation",
             "examples": [
-              "Has dormido bien y tu fatiga es moderada: puedes entrenar con normalidad."
+              "You can train normally today. Your estimated fatigue is moderate (48/100)."
             ]
           },
           "questionnaire_used": {
@@ -3209,6 +3511,49 @@
         ],
         "title": "Split"
       },
+      "SplitOption": {
+        "properties": {
+          "split": {
+            "$ref": "#/components/schemas/Split"
+          },
+          "days_per_week": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Days Per Week",
+            "examples": [
+              [
+                2,
+                4,
+                6
+              ]
+            ]
+          },
+          "default_for": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Default For",
+            "description": "Days per week for which this split is the default one",
+            "examples": [
+              [
+                4
+              ]
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "split",
+          "days_per_week",
+          "default_for"
+        ],
+        "title": "SplitOption",
+        "description": "One row of ``GET /catalog/splits`` (T26): a split the routine generator can build."
+      },
       "StatusProbabilities": {
         "properties": {
           "entrenar": {
@@ -3404,6 +3749,20 @@
             "description": "2-6: the backend builds the program with programas.py",
             "examples": [
               4
+            ]
+          },
+          "split": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Split"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional (T26): one of GET /catalog/splits for days_per_week; null = the default one",
+            "examples": [
+              "torso_pierna"
             ]
           }
         },

@@ -37,3 +37,22 @@ def get_user(user_id: int, conn: Conn) -> s.User:
 @router.get("/{user_id}/program", response_model=s.Program, responses=NOT_FOUND)
 def get_program(user_id: int, conn: Conn) -> s.Program:
     return repo.get_program(conn, user_id)
+
+
+@router.post(
+    "/{user_id}/program",
+    response_model=s.Program,
+    status_code=status.HTTP_201_CREATED,
+    responses=NOT_FOUND,
+)
+def generate_program(user_id: int, data: s.ProgramGenerate, conn: Conn) -> s.Program:
+    """Builds a new routine automatically with the chosen split and days (T26). The previous
+    program is kept, inactive, so past sessions still point to it."""
+    return repo.generate_program(conn, user_id, data)
+
+
+@router.put("/{user_id}/program", response_model=s.Program, responses=NOT_FOUND)
+def update_program(user_id: int, data: s.ProgramUpdate, conn: Conn) -> s.Program:
+    """Saves the routine edited by the user (exercises, order, sets, reps and RPE per day) as
+    a new version (T26). Day N is ``days[N-1]``; the order is the position in the list."""
+    return repo.update_program(conn, user_id, data)

@@ -21,7 +21,9 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-API_VERSION = "1.3.0"
+from train_datos.simulador.programas import DIVISIONES, PLANTILLAS
+
+API_VERSION = "1.4.0"
 
 # ---------------------------------------------------------------------------
 # Enumerations (values match the CHECK constraints of schema_postgres.sql)
@@ -182,6 +184,23 @@ class UserCreate(ApiModel):
     days_per_week: int = Field(
         ge=2, le=6, examples=[4], description="2-6: the backend builds the program with programas.py"
     )
+    split: Split | None = Field(
+        default=None,
+        examples=["torso_pierna"],
+        description="Optional (T26): one of GET /catalog/splits for days_per_week; null = the default one",
+    )
+
+    @model_validator(mode="after")
+    def _split_fits_days(self) -> UserCreate:
+        check_split(self.split, self.days_per_week)
+        return self
+
+
+def check_split(split: str | None, days_per_week: int) -> None:
+    """``split`` must be one of ``GET /catalog/splits`` with that number of days."""
+    if split is not None and days_per_week not in PLANTILLAS.get(split, {}):
+        valid = sorted(k for k, v in PLANTILLAS.items() if days_per_week in v)
+        raise ValueError(f"Split {split!r} does not have {days_per_week} days (valid: {', '.join(valid)})")
 
 
 class User(ApiModel):
@@ -238,6 +257,79 @@ class Program(ApiModel):
     days: list[ProgramDay]
     next_day: int = Field(
         ge=1, le=7, description="Routine day due today: the one after the last session's day, cyclic"
+    )
+    version: int = Field(default=1, ge=1, description="1 for the user's first program, +1 per change (T26)")
+
+
+class SplitOption(ApiModel):
+    """One row of ``GET /catalog/splits`` (T26): a split the routine generator can build."""
+
+    split: Split
+    days_per_week: list[int] = Field(examples=[[2, 4, 6]])
+    default_for: list[int] = Field(
+        examples=[[4]], description="Days per week for which this split is the default one"
+    )
+
+
+def split_options() -> list[SplitOption]:
+    """``GET /catalog/splits``: ``programas.PLANTILLAS`` and the default split per days."""
+    return [
+        SplitOption(
+            split=split,
+            days_per_week=sorted(templates),
+            default_for=sorted(d for d, (default, _, _) in DIVISIONES.items() if default == split),
+        )
+        for split, templates in PLANTILLAS.items()
+    ]
+
+
+class ProgramGenerate(ApiModel):
+    """``POST /users/{id}/program`` (T26): build a new routine automatically."""
+
+    days_per_week: int = Field(ge=2, le=6, examples=[4])
+    split: Split | None = Field(default=None, examples=["torso_pierna"], description="null = default")
+
+    @model_validator(mode="after")
+    def _split_fits_days(self) -> ProgramGenerate:
+        check_split(self.split, self.days_per_week)
+        return self
+
+
+MAX_EXERCISES_PER_DAY = 12
+
+
+class ProgramExerciseIn(ApiModel):
+    exercise_id: int = Field(ge=1, examples=[1])
+    target_sets: int = Field(ge=1, le=10, examples=[3])
+    target_reps: int | None = Field(
+        default=None, ge=1, le=600, examples=[8], description="Seconds when load_type is 'tiempo'"
+    )
+    target_rpe: float | None = Field(default=None, examples=[8.0], description="6-10 in steps of 0.5")
+
+    _rpe = field_validator("target_rpe")(_check_rpe)
+
+
+class ProgramDayIn(ApiModel):
+    """One routine day; ``order`` is the position in ``exercises``."""
+
+    exercises: list[ProgramExerciseIn] = Field(min_length=1, max_length=MAX_EXERCISES_PER_DAY)
+
+    @model_validator(mode="after")
+    def _no_repeated_exercise(self) -> ProgramDayIn:
+        ids = [x.exercise_id for x in self.exercises]
+        if len(ids) != len(set(ids)):
+            raise ValueError("An exercise can appear only once per day")
+        return self
+
+
+class ProgramUpdate(ApiModel):
+    """``PUT /users/{id}/program`` (T26): the whole routine edited by the user. It is
+    saved as a new version (the previous one is kept, inactive). Day N is ``days[N-1]``."""
+
+    days: list[ProgramDayIn] = Field(min_length=2, max_length=6)
+    split: Split | None = Field(
+        default=None,
+        description="null: keep the current split if the number of days is the same, else 'otro'",
     )
 
 
