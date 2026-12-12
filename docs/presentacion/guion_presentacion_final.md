@@ -85,10 +85,10 @@ La derivación final es del 100 % por diseño; lo interesante es cuántas veces 
 En directo con un usuario de demo. Si algo falla, usar las capturas de la diapositiva.
 
 1. **Cuestionario:** "Hoy he dormido normal, tengo los músculos cargados y poca energía." Responder las cinco preguntas.
-2. **Hoy:** "Con eso, el Motor me dice si entreno, mi fatiga y la carga para cada ejercicio. Aquí me sube 2,5 kilos en press banca y en dominadas lastradas el tope de seguridad ha limitado la subida."
+2. **Hoy:** "Con eso, el Motor me dice si entreno, mi fatiga y la carga para cada ejercicio. Aquí me sube 2,5 kilos en press banca y en las dominadas el tope de seguridad ha limitado la subida ('capped')."
 3. **Registrar** (breve): apuntar una serie con carga, repeticiones y RPE.
 4. **Progreso:** "La evolución de mi fuerza estimada en press banca."
-5. **Chat:** preguntar "¿Por qué me subes el press banca?" y leer la respuesta, que cita las sesiones reales. Si da tiempo, "Me duele la rodilla, ¿qué hago?" para enseñar la derivación.
+5. **Chat:** preguntar "Why are you raising my bench press?" y leer la respuesta, que cita las sesiones reales. Si da tiempo, "My knee hurts, what should I do?" para enseñar la derivación.
 
 ## 12. Más allá del mínimo (12:30 – 13:00) · Sergio
 
