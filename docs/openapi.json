@@ -1561,6 +1561,28 @@
               ]
             ]
           },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "Knowledge base sections given to the agent (`document#section`)",
+            "examples": [
+              [
+                "progresion#doble-progresion"
+              ]
+            ]
+          },
+          "safety": {
+            "type": "string",
+            "title": "Safety",
+            "description": "Safety rule that applied to the message: none, medical, pain, emergency or self_harm",
+            "default": "none",
+            "examples": [
+              "none"
+            ]
+          },
           "messages_left_today": {
             "type": "integer",
             "minimum": 0.0,

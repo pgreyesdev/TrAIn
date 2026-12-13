@@ -2,7 +2,8 @@ package es.ull.train.ui.navigation
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.AutoAwesome
+import es.ull.train.ui.ai.AiScreen
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Today
@@ -56,7 +57,7 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     TODAY("hoy", "Today", Icons.Filled.Today),
     LOG("registrar", "Log", Icons.Filled.EditNote),
     PROGRESS("progreso", "Progress", Icons.Filled.ShowChart),
-    CHAT("chat", "Chat", Icons.AutoMirrored.Filled.Chat),
+    CHAT("chat", "AI Coach", Icons.Filled.AutoAwesome),
 }
 
 /**
@@ -85,6 +86,8 @@ fun TrainRoot(
 @Composable
 fun TrainApp(repository: TrainRepository, user: SignedInUser? = null, onSwitchUser: () -> Unit = {}) {
     var showProfile by rememberSaveable { mutableStateOf(false) }
+    // Pregunta para el agente que llega desde Hoy (porqué del plan o de una carga).
+    var pendingQuestion by rememberSaveable { mutableStateOf<String?>(null) }
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination
@@ -117,10 +120,30 @@ fun TrainApp(repository: TrainRepository, user: SignedInUser? = null, onSwitchUs
                 startDestination = Tab.TODAY.route,
                 modifier = Modifier.padding(padding),
             ) {
-                composable(Tab.TODAY.route) { TodayScreen(repository, onStartWorkout = { navController.goTo(Tab.LOG) }) }
+                composable(Tab.TODAY.route) {
+                    TodayScreen(
+                        repository,
+                        onStartWorkout = { navController.goTo(Tab.LOG) },
+                        onAskCoach = { q ->
+                            pendingQuestion = q
+                            navController.goTo(Tab.CHAT)
+                        },
+                        onOpenAi = { navController.navigate(AI_ROUTE) { launchSingleTop = true } },
+                    )
+                }
                 composable(Tab.LOG.route) { LogScreen(repository, onEditRoutine = { navController.navigate(ROUTINE_ROUTE) }) }
                 composable(Tab.PROGRESS.route) { ProgressScreen(repository) }
-                composable(Tab.CHAT.route) { ChatScreen(repository) }
+                composable(Tab.CHAT.route) {
+                    ChatScreen(
+                        repository,
+                        pendingQuestion = pendingQuestion,
+                        onPendingConsumed = { pendingQuestion = null },
+                        onOpenAi = { navController.navigate(AI_ROUTE) { launchSingleTop = true } },
+                    )
+                }
+                composable(AI_ROUTE) {
+                    AiScreen(repository, onBack = { navController.popBackStack() }, onOpenChat = { navController.goTo(Tab.CHAT) })
+                }
                 composable(ROUTINE_ROUTE) { RoutineScreen(repository, onBack = { navController.popBackStack() }) }
             }
         }
@@ -138,12 +161,19 @@ fun TrainApp(repository: TrainRepository, user: SignedInUser? = null, onSwitchUs
                 showProfile = false
                 navController.navigate(ROUTINE_ROUTE) { launchSingleTop = true }
             },
+            onOpenAi = {
+                showProfile = false
+                navController.navigate(AI_ROUTE) { launchSingleTop = true }
+            },
         )
     }
 }
 
 /** Editor de la rutina (T26): se abre desde Registrar o desde el perfil. */
 const val ROUTINE_ROUTE = "rutina"
+
+/** Cómo funciona la IA: se abre desde Hoy, el chat y el perfil. */
+const val AI_ROUTE = "ia"
 
 private fun NavHostController.goTo(tab: Tab) = navigate(tab.route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }

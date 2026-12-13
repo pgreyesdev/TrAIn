@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.AutoAwesome
 import es.ull.train.data.Program
 import es.ull.train.data.SignedInUser
 import es.ull.train.data.TrainRepository
@@ -48,6 +49,7 @@ fun ProfileSheet(
     onSwitchUser: () -> Unit,
     onDismiss: () -> Unit,
     onEditRoutine: () -> Unit = {},
+    onOpenAi: () -> Unit = {},
 ) {
     var user by remember { mutableStateOf<User?>(null) }
     var program by remember { mutableStateOf<Program?>(null) }
@@ -61,7 +63,7 @@ fun ProfileSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = TrainColors.surface,
     ) {
-        ProfileContent(repository.userId, user, program, error, onSwitchUser, signedIn, onEditRoutine)
+        ProfileContent(repository.userId, user, program, error, onSwitchUser, signedIn, onEditRoutine, onOpenAi)
     }
 }
 
@@ -74,6 +76,7 @@ fun ProfileContent(
     onSwitchUser: () -> Unit = {},
     signedIn: SignedInUser? = null,
     onEditRoutine: () -> Unit = {},
+    onOpenAi: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
@@ -119,6 +122,11 @@ fun ProfileContent(
             Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
             Text("Edit routine and exercises")
+        }
+        OutlinedButton(onClick = onOpenAi, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp), tint = TrainColors.ai)
+            Spacer(Modifier.size(8.dp))
+            Text("How TrAIn's AI works")
         }
         OutlinedButton(onClick = onSwitchUser, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))

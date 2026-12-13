@@ -323,6 +323,10 @@ data class ChatResponse(
     val status: ChatStatus,
     val reply: String,
     @SerialName("tools_used") val toolsUsed: List<String> = emptyList(),
+    /** Fragmentos de la base de conocimiento (`documento#sección`) que recibió el agente. */
+    val sources: List<String> = emptyList(),
+    /** Regla de seguridad aplicada: none, medical, pain, emergency o self_harm. */
+    val safety: String = "none",
     @SerialName("messages_left_today") val messagesLeftToday: Int,
 )
 

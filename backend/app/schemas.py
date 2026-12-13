@@ -532,6 +532,16 @@ class ChatResponse(ApiModel):
     status: ChatStatus
     reply: str = Field(description="Always an English text the app can show as is")
     tools_used: list[str] = Field(default_factory=list, examples=[["get_recommendation"]])
+    sources: list[str] = Field(
+        default_factory=list,
+        description="Knowledge base sections given to the agent (`document#section`)",
+        examples=[["progresion#doble-progresion"]],
+    )
+    safety: str = Field(
+        default="none",
+        description="Safety rule that applied to the message: none, medical, pain, emergency or self_harm",
+        examples=["none"],
+    )
     messages_left_today: int = Field(ge=0, examples=[29])
 
 

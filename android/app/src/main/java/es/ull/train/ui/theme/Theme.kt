@@ -32,6 +32,9 @@ object TrainColors {
     val light = Color(0xFFFFB547)
     val rest = Color(0xFFFF5D6C)
     val info = Color(0xFF6CB8FF)
+
+    /** Todo lo que genera la IA (Motor y agente) lleva este violeta. */
+    val ai = Color(0xFFB69CFF)
 }
 
 private val Outfit = FontFamily(
